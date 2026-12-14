@@ -43,6 +43,8 @@ public sealed class StartRuleTests
         new("a closed pull request refuses a manual run", static c => Manual(c) with { PullRequest = c.PullRequest with { IsOpen = false } }, false, StartAction.Refuse, ReasonCodes.PullRequestClosed),
         new("a closed pull request skips an automatic run of another add-on", static c => c with { TriggerSource = ReviewTriggerSource.Extension, PullRequest = c.PullRequest with { IsOpen = false } }, false, StartAction.Skip, ReasonCodes.PullRequestClosed),
         new("a repeat of a head that is no longer current is dropped", static c => WithRuns(c with { HeadCommit = OldHead }, Run(ReviewRunStatus.Failed, OldHead, ReasonCodes.Stalled)), true, StartAction.Drop, ReasonCodes.HeadNotCurrent),
+        new("an automatic request for a head that is no longer current is dropped, never stored", static c => c with { HeadCommit = OldHead }, false, StartAction.Drop, ReasonCodes.HeadNotCurrent),
+        new("a manual request for a head that is no longer current is dropped", static c => Manual(c) with { HeadCommit = OldHead }, false, StartAction.Drop, ReasonCodes.HeadNotCurrent),
         new("the head is compared without regard to case", static c => c with { HeadCommit = Head.ToUpperInvariant() }, false, StartAction.Start, null),
 
         // Rule 3: an automatic run is refused when the head has a run that is not skipped, failed or superseded; never stored.
@@ -124,6 +126,8 @@ public sealed class StartRuleTests
     {
         Assert.True(new StartDecision(StartAction.Start, null).SupersedesOlderHeads);
         Assert.True(new StartDecision(StartAction.Skip, ReasonCodes.Draft).SupersedesOlderHeads);
+        Assert.False(new StartDecision(StartAction.Skip, ReasonCodes.PullRequestClosed).SupersedesOlderHeads);
+        Assert.False(new StartDecision(StartAction.Drop, ReasonCodes.HeadNotCurrent).SupersedesOlderHeads);
         Assert.False(new StartDecision(StartAction.Refuse, ReasonCodes.RunInProgress).SupersedesOlderHeads);
         Assert.False(new StartDecision(StartAction.Drop, ReasonCodes.SameHead).SupersedesOlderHeads);
     }
@@ -132,7 +136,7 @@ public sealed class StartRuleTests
     public void The_run_states_of_the_contract_match_the_domain_s()
     {
         Assert.Equal(Enum.GetNames<RunStatus>(), Enum.GetNames<ReviewRunStatus>());
-        Assert.All(Enum.GetValues<RunStatus>(), static s => Assert.Equal(s.ToString(), ((ReviewRunStatus)(int)s).ToString()));
+        Assert.All(Enum.GetValues<RunStatus>(), static s => Assert.Equal(s.ToString(), RunEventPolicy.Status(s).ToString()));
         Assert.Equal(Enum.GetNames<RunTrigger>(), Enum.GetNames<ReviewTrigger>());
         Assert.Equal(Enum.GetNames<RunTriggerSource>(), Enum.GetNames<ReviewTriggerSource>());
     }

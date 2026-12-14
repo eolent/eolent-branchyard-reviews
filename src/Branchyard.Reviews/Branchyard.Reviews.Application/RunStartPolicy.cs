@@ -20,7 +20,7 @@ public enum StartAction
     /// <summary>Insert nothing and answer the code to the person (a manual run, R3).</summary>
     Refuse,
 
-    /// <summary>Insert nothing and answer nothing: the same-head rule (never stored, R3 rule 3), or a refused repeat of the reaper (X2).</summary>
+    /// <summary>Insert nothing and answer nothing: the same-head rule (never stored, R3 rule 3), a head that is no longer current (R3 rule 2), or a refused repeat of the reaper (X2).</summary>
     Drop,
 }
 
@@ -29,8 +29,11 @@ public enum StartAction
 /// <param name="Code">The refusing rule's code; null for <see cref="StartAction.Start"/>.</param>
 public sealed record StartDecision(StartAction Action, string? Code)
 {
-    /// <summary>The older heads' runs are superseded before this run is inserted (R5): only when a run is inserted.</summary>
-    public bool SupersedesOlderHeads => Action is StartAction.Start or StartAction.Skip;
+    /// <summary>
+    /// The older heads' runs are superseded before this run is inserted (R5): only when a run of the current head of an open pull request is inserted. A run skipped because the pull request
+    /// is closed supersedes nothing (R6 cancels its runs); a head that is not current is never inserted (<see cref="StartAction.Drop"/>), so it cannot supersede the current head's runs.
+    /// </summary>
+    public bool SupersedesOlderHeads => Action is StartAction.Start || (Action is StartAction.Skip && Code != ReasonCodes.PullRequestClosed);
 }
 
 /// <summary>
@@ -139,7 +142,8 @@ public static class RunStartPolicy
 
     private static StartDecision Refused(ReviewStartContext context, string code, bool isRepeat)
     {
-        if (code == ReasonCodes.SameHead || isRepeat)
+        // A head that is no longer current is answered to nobody and stored nowhere: a run of it would be a run of a commit the pull request no longer has.
+        if (code is ReasonCodes.SameHead or ReasonCodes.HeadNotCurrent || isRepeat)
         {
             return new StartDecision(StartAction.Drop, code);
         }
@@ -206,6 +210,20 @@ public static class RunEventPolicy
     public static ReviewRunSummary Summary(ReviewRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        return new ReviewRunSummary(run.Id, run.HeadCommit, (ReviewRunStatus)(int)run.Status, run.ReasonCode, run.StopRequested);
+        return new ReviewRunSummary(run.Id, run.HeadCommit, Status(run.Status), run.ReasonCode, run.StopRequested);
     }
+
+    /// <summary>The domain's state as the Contracts name it, by name, so a reordered enum cannot map to the wrong state.</summary>
+    public static ReviewRunStatus Status(RunStatus status) => status switch
+    {
+        RunStatus.WaitingForChecks => ReviewRunStatus.WaitingForChecks,
+        RunStatus.Queued => ReviewRunStatus.Queued,
+        RunStatus.Running => ReviewRunStatus.Running,
+        RunStatus.Completed => ReviewRunStatus.Completed,
+        RunStatus.Skipped => ReviewRunStatus.Skipped,
+        RunStatus.Failed => ReviewRunStatus.Failed,
+        RunStatus.Superseded => ReviewRunStatus.Superseded,
+        RunStatus.Cancelled => ReviewRunStatus.Cancelled,
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
+    };
 }
