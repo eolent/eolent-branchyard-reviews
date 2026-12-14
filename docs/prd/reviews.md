@@ -53,10 +53,10 @@ A team that follows its open pull requests in Branchyard also wants a first revi
   3. **same head:** an automatic run is refused when the head already has a run that is not `skipped`, `failed` or `superseded` (a manual run on the same head is allowed: that is what "another round" means). Events never reach this rule (R1 ignores them first); it guards automatic requests of other add-ons, and its refusal is **not stored**, because the head already shows its run;
   4. **forks:** an automatic run of a pull request from a fork is refused unless the target allows it (T2); a manual run is allowed;
   5. **drafts:** an automatic run of a draft pull request is refused, when `sources` reports drafts (section 9);
-  6. **one at a time:** a manual run is refused while the pull request has a run that is `waitingForChecks`, `queued` or `running`.
+  6. **one at a time:** a manual run is refused while the pull request has a run that is `waitingForChecks`, `queued` or `running` and **not being stopped** (a run told to stop by R5, R6 or R7 no longer counts, see section 4 of the [ERD](../erd/reviews.md)).
 
   Other add-ons append their rules (4.8). **Without another add-on there is no limit on automatic reviews**: every new head of an enabled target is reviewed once, and a burst of pushes costs one review, because a newer head supersedes a waiting one (R5).
-- **R4.** The decision and the new run are saved together, and two decisions for the same pull request at the same moment cannot both start a run: the database refuses a second run in a non-terminal state for one pull request (see the [ERD](../erd/reviews.md)), and the loser decides again with what the winner wrote.
+- **R4.** The decision and the new run are saved together, and two decisions for the same pull request at the same moment cannot both start a run: the database refuses a second run in progress (`waitingForChecks`, `queued` or `running`, not being stopped) for one pull request (see the [ERD](../erd/reviews.md)), and the loser decides again with what the winner wrote.
 - **R5.** **A newer head supersedes.** When a run is asked for a new head, the runs of older heads of the same pull request that are `waitingForChecks` or `queued` become `superseded`; one that is `running` is told to stop and becomes `superseded` when its worker notices (at its next heartbeat at the latest), and its partial result is not kept. A manual run on the same head never supersedes a running one (rule 6 refuses it instead).
 - **R6.** When `sources` reports a pull request closed (`sources.pull-request.closed`), its runs that are `waitingForChecks` or `queued` become `cancelled` with the reason `pullRequestClosed`, and a running one is told to stop as in R5.
 - **R7.** A person with the right can cancel a run that is `waitingForChecks`, `queued` or `running`.
@@ -186,7 +186,7 @@ Jobs (Eolent's jobs module): `Reviews.Dispatch` every minute (W3), `Reviews.Reap
 | Requirement | Check |
 |---|---|
 | T1, R4, X1, OC1 | Unique indexes and the partial unique index of the [ERD](../erd/reviews.md), and a test where two requests for the same pull request race |
-| R3, R5, R6, W1, W2, OC2 | **Table tests** of the start rules and of the outcome precedence: one row per case, pure functions with no database |
+| R3, R5, R6, W1, W2, OC2 | **Table tests** of the start rules and of the outcome precedence: one row per case, pure functions with no database. They include a run being stopped: it does not block a manual run (rule 6) or a newer head |
 | R1, R2, R7, T2, T3, T4, F1, F2, F3, X6, X8 | Domain and acceptance tests of the module, with the fake reviewer and a fake of the `sources` Contracts |
 | X3, X4 | A test that the worker's process has no key ring, that the internal endpoint answers only the worker, and that no log line, row, file in the clone or event contains the credential or the key |
 | X2 | Tests of the reaper: a run failed for a reason that may pass is repeated once, by the reaper only, through the start rules; a final reason, a closed pull request, a newer head or a run already in progress gets no repeat; a second pass does nothing |
