@@ -28,6 +28,9 @@ public static class ReviewErrors
     /// <summary>A start rule of another add-on refused the run (409); the parameter <c>rule</c> holds its code.</summary>
     public const string RefusedByRule = "Reviews.Runs.RefusedByRule";
 
+    /// <summary>X7: a worker reported a failure code it may not report (422).</summary>
+    public const string UnknownFailure = "Reviews.Worker.UnknownFailure";
+
     /// <summary>The error a person gets for a manual run that a start rule refused (R2, R3).</summary>
     public static EolentException Refused(string ruleCode)
     {

@@ -56,6 +56,41 @@
       "name": "Reviews.Findings.Resolve",
       "displayName": "Resolve findings",
       "parent": "Reviews.Findings"
+    },
+    {
+      "name": "Reviews.Jobs",
+      "displayName": "Jobs"
+    },
+    {
+      "name": "Reviews.Jobs.Run",
+      "displayName": "Start the jobs",
+      "parent": "Reviews.Jobs"
+    }
+  ],
+  "settings": [
+    {
+      "name": "Reviews.RunTimeoutMinutes",
+      "displayName": "Run timeout (minutes)",
+      "description": "A running review whose worker has not renewed its heartbeat for this long is stalled; it fails and is asked again once.",
+      "valueType": "integer",
+      "default": 15,
+      "scope": "tenant"
+    },
+    {
+      "name": "Reviews.MaxFindings",
+      "displayName": "Most findings per review",
+      "description": "The most findings stored per review, the most severe first; the rest are counted as over the limit.",
+      "valueType": "integer",
+      "default": 50,
+      "scope": "tenant"
+    },
+    {
+      "name": "Reviews.WaitForChecksMinutes",
+      "displayName": "Wait for checks (minutes)",
+      "description": "How long a review waits for the checks of its head. No effect until the sources module offers a build status.",
+      "valueType": "integer",
+      "default": 30,
+      "scope": "tenant"
     }
   ],
   "entities": [
@@ -86,6 +121,26 @@
       "name": "ReviewOutcome",
       "tenancy": "tenantScoped",
       "auditing": true
+    }
+  ],
+  "jobs": [
+    {
+      "name": "Reviews.Dispatch",
+      "schedule": {
+        "cron": "* * * * *",
+        "timeZone": "UTC"
+      },
+      "tenancy": "perTenant",
+      "runPermission": "Reviews.Jobs.Run"
+    },
+    {
+      "name": "Reviews.ReapStalled",
+      "schedule": {
+        "cron": "*/5 * * * *",
+        "timeZone": "UTC"
+      },
+      "tenancy": "perTenant",
+      "runPermission": "Reviews.Jobs.Run"
     }
   ],
   "errors": [
@@ -125,6 +180,14 @@
       "description": "A start rule of another add-on refused the run.",
       "arguments": [
         "rule"
+      ]
+    },
+    {
+      "code": "Reviews.Worker.UnknownFailure",
+      "status": 422,
+      "description": "The worker reported a failure code it may not report.",
+      "arguments": [
+        "reasonCode"
       ]
     }
   ],

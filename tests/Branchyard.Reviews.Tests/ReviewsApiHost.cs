@@ -17,6 +17,7 @@ using Eolent.Kernel.Testing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -48,9 +49,14 @@ public sealed class ReviewsApiHost : IAsyncDisposable
     }
 
     /// <summary>Starts the host on the in-memory provider, or on PostgreSQL when <paramref name="connectionString"/> is given (a database whose schema the fixture created).</summary>
-    public ReviewsApiHost(string? connectionString = null, Action<IServiceCollection>? services = null)
+    public ReviewsApiHost(string? connectionString = null, Action<IServiceCollection>? services = null, IReadOnlyDictionary<string, string?>? configuration = null)
     {
         var builder = WebApplication.CreateBuilder();
+        if (configuration is not null)
+        {
+            builder.Configuration.AddInMemoryCollection(configuration);
+        }
+
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
         builder.Services.AddEolent(modules => modules.AddModule(new FakeSourcesModule(Projects, PullRequests)).AddModule(new ReviewsModule()));
@@ -88,6 +94,7 @@ public sealed class ReviewsApiHost : IAsyncDisposable
         _app.UseEolentTenancy();
         _app.UseEolentAuthorization();
         _app.MapEolentReviews();
+        _app.MapEolentReviewsWorker();
         _app.StartAsync().GetAwaiter().GetResult();
     }
 
@@ -96,6 +103,8 @@ public sealed class ReviewsApiHost : IAsyncDisposable
     public FakePullRequestLookup PullRequests { get; } = new();
 
     public IServiceProvider Services => _app.Services;
+
+    public HttpClient Anonymous() => _app.GetTestClient();
 
     public HttpClient Client(Guid subject)
     {

@@ -54,6 +54,15 @@ public interface IReviewRunStore
     /// <summary>The pull requests among <paramref name="pullRequestIds"/> that have a run in progress that is not being stopped.</summary>
     Task<IReadOnlySet<Guid>> WithActiveRunAsync(IReadOnlyCollection<Guid> pullRequestIds, CancellationToken cancellationToken);
 
+    /// <summary>Running runs whose heartbeat is older than <paramref name="before"/> (X2), tracked for change.</summary>
+    Task<IReadOnlyList<ReviewRun>> StalledAsync(DateTimeOffset before, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Failed first attempts whose reason may pass and whose repeat is not decided yet (X2).</summary>
+    Task<IReadOnlyList<ReviewRun>> ToRepeatAsync(int limit, CancellationToken cancellationToken);
+
+    /// <summary>Waiting runs whose wait is over (W1, W3), tracked for change.</summary>
+    Task<IReadOnlyList<ReviewRun>> DueWaitingAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken);
+
     /// <summary>The runs of a pull request that are in progress (waiting, queued or running), tracked for change.</summary>
     Task<IReadOnlyList<ReviewRun>> InProgressAsync(Guid pullRequestId, CancellationToken cancellationToken);
 }
@@ -63,6 +72,9 @@ public interface IFindingStore
 {
     /// <summary>One finding by id, or null.</summary>
     Task<Finding?> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Adds a finding; it is saved by the unit of work.</summary>
+    void Add(Finding finding);
 
     /// <summary>The counts per severity of the findings of each run; a run without findings is absent.</summary>
     Task<IReadOnlyDictionary<Guid, SeverityCounts>> CountsAsync(IReadOnlyCollection<Guid> runIds, CancellationToken cancellationToken);

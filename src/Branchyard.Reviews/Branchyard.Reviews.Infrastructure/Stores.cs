@@ -83,6 +83,28 @@ public sealed class EfReviewRunStore(EolentDbContext context) : IReviewRunStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> StalledAsync(DateTimeOffset before, int limit, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>()
+            .Where(e => e.Status == RunStatus.Running && e.HeartbeatAt < before)
+            .OrderBy(static e => e.HeartbeatAt).Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> ToRepeatAsync(int limit, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>()
+            .Where(static e => e.Status == RunStatus.Failed && e.Attempt == 1 && !e.RepeatDecided
+                && (e.ReasonCode == ReasonCodes.Stalled || e.ReasonCode == ReasonCodes.EndpointUnreachable || e.ReasonCode == ReasonCodes.RateLimited))
+            .OrderBy(static e => e.FinishedAt).Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> DueWaitingAsync(DateTimeOffset now, int limit, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>()
+            .Where(e => e.Status == RunStatus.WaitingForChecks && !e.StopRequested && e.WaitUntil <= now)
+            .OrderBy(static e => e.WaitUntil).Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ReviewRun>> InProgressAsync(Guid pullRequestId, CancellationToken cancellationToken)
         => await context.Set<ReviewRun>()
             .Where(e => e.PullRequestId == pullRequestId && InProgress.Contains(e.Status))
@@ -94,6 +116,9 @@ public sealed class EfFindingStore(EolentDbContext context) : IFindingStore
 {
     /// <inheritdoc />
     public Task<Finding?> GetAsync(Guid id, CancellationToken cancellationToken) => context.Set<Finding>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public void Add(Finding finding) => context.Set<Finding>().Add(finding);
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, SeverityCounts>> CountsAsync(IReadOnlyCollection<Guid> runIds, CancellationToken cancellationToken)

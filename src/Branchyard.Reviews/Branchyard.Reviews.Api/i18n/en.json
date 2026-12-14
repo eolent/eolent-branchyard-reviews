@@ -12,5 +12,7 @@
   "Reviews.Runs.RunInProgress.Title": "A review is in progress",
   "Reviews.Runs.RunInProgress.Detail": "A review of this head is waiting, queued or running.",
   "Reviews.Runs.RefusedByRule.Title": "Review refused by a rule",
-  "Reviews.Runs.RefusedByRule.Detail": "A start rule of another add-on refused the review ({rule})."
+  "Reviews.Runs.RefusedByRule.Detail": "A start rule of another add-on refused the review ({rule}).",
+  "Reviews.Worker.UnknownFailure.Title": "Unknown failure code",
+  "Reviews.Worker.UnknownFailure.Detail": "The worker reported a failure code it may not report ({reasonCode})."
 }

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Branchyard.Reviews\Branchyard.Reviews\Branchyard.Reviews.csproj" />
+    <ProjectReference Include="..\..\src\Branchyard.Reviews.Worker\Branchyard.Reviews.Worker.csproj" />
   </ItemGroup>
 
   <!-- The stand-in sources module reads its manifest from this assembly, as every EolentModule does. -->

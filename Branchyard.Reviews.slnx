@@ -1,5 +1,7 @@
 <Solution>
-  <Folder Name="/src/" />
+  <Folder Name="/src/">
+    <Project Path="src/Branchyard.Reviews.Worker/Branchyard.Reviews.Worker.csproj" />
+  </Folder>
   <Folder Name="/src/Branchyard.Reviews/">
     <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Api/Branchyard.Reviews.Api.csproj" />
     <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Application/Branchyard.Reviews.Application.csproj" />

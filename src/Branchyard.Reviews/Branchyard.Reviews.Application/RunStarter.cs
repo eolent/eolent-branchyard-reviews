@@ -16,7 +16,16 @@ namespace Branchyard.Reviews.Application;
 /// <param name="Trigger">Automatic or manual.</param>
 /// <param name="TriggerSource">Who asked.</param>
 /// <param name="RequestedBy">The person, for a request from the UI.</param>
-public sealed record RunRequest(Guid PullRequestId, string? HeadCommit, RunTrigger Trigger, RunTriggerSource TriggerSource, Guid? RequestedBy);
+/// <param name="RepeatOf">For the reaper's repeat (X2): the failed run that is asked again; the request takes its head, trigger, trigger source and person.</param>
+public sealed record RunRequest(Guid PullRequestId, string? HeadCommit, RunTrigger Trigger, RunTriggerSource TriggerSource, Guid? RequestedBy, ReviewRun? RepeatOf = null)
+{
+    /// <summary>The repeat of a failed run (X2), with everything the failed run was asked with.</summary>
+    public static RunRequest Repeat(ReviewRun failed)
+    {
+        ArgumentNullException.ThrowIfNull(failed);
+        return new RunRequest(failed.PullRequestId, failed.HeadCommit, failed.Trigger, failed.TriggerSource, failed.RequestedBy, failed);
+    }
+}
 
 /// <summary>What a request led to: the decision, and the run it inserted (queued or skipped), if any.</summary>
 /// <param name="Decision">The decision of the start rules; null when <c>sources</c> does not know the pull request.</param>
@@ -83,7 +92,14 @@ public sealed class RunStarter
             ReviewMapping.Source(request.TriggerSource),
             ReviewRunService.TargetState(target, project),
             [.. runs.Select(RunEventPolicy.Summary)]);
-        var decision = await RunStartPolicy.DecideAsync(context, _otherRules, isRepeat: false, cancellationToken).ConfigureAwait(false);
+        var isRepeat = request.RepeatOf is not null;
+        if (isRepeat && runs.Any(static r => r.IsActive))
+        {
+            // X2: a run of the pull request is in progress (a person asked meanwhile): no repeat.
+            return new RunStart(new StartDecision(StartAction.Drop, ReasonCodes.RunInProgress), null);
+        }
+
+        var decision = await RunStartPolicy.DecideAsync(context, _otherRules, isRepeat, cancellationToken).ConfigureAwait(false);
         if (decision.Action is StartAction.Refuse or StartAction.Drop)
         {
             return new RunStart(decision, null);
@@ -97,6 +113,12 @@ public sealed class RunStarter
 
         var run = ReviewRun.New(_ids.NewId(), pullRequest.ProjectId, pullRequest.Id, pullRequest.Number, head, pullRequest.TargetBranch, pullRequest.IsFromFork, request.Trigger,
             request.TriggerSource, request.RequestedBy, target?.Model, decision.Action == StartAction.Skip ? decision.Code : null, now);
+        if (request.RepeatOf is { } failed)
+        {
+            run.Attempt = failed.Attempt + 1;
+            run.RepeatOfRunId = failed.Id;
+        }
+
         _runs.Add(run);
         if (run.IsTerminal)
         {

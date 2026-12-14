@@ -6,7 +6,11 @@ Guidance for AI coding agents (and humans) working on this module. Read the repo
 
 A module of an application on Eolent (ADR 0004 layout): a folder `src/Branchyard.Reviews/` with five layer projects (Domain, Contracts, Application, Infrastructure, Api) and the package project that references them, plus `tests/Branchyard.Reviews.Tests/`. Its entities are those of `docs/erd/reviews.md`: `ReviewTarget`, `ReviewRun`, `Finding` and `ReviewOutcome` (tenant-scoped, audited, versioned; tables and constraints in `ReviewsModel`). The operations are under `/api/v1/review-targets`, `/api/v1/review-runs` and `/api/v1/review-findings`, declared in `ReviewEndpoints`; `module.json` is the manifest (dependency on `sources`, permissions, entities, error codes, operations) and `ReviewsModule` registers the module's services. It has Branchyard's prefix and lives outside the `Eolent.` namespace.
 
-The module reviews the open pull requests of the repositories a Branchyard installation enables, and shows the concerns in Branchyard; developers read them and paste them into a coding agent. Its design is the [PRD](../../docs/prd/reviews.md) and the [ERD](../../docs/erd/reviews.md) of this repository, and the order of the work is [the plan](../../docs/plans/first-build.md). **The PRD and the ERD come first; the code follows them.** `ReviewTarget` and its operations are still the template's starting point; they take the shape of the ERD in the next steps of the plan.
+The module reviews the open pull requests of the repositories a Branchyard installation enables, and shows the concerns in Branchyard; developers read them and paste them into a coding agent. Its design is the [PRD](../../docs/prd/reviews.md) and the [ERD](../../docs/erd/reviews.md) of this repository, and the order of the work is [the plan](../../docs/plans/first-build.md). **The PRD and the ERD come first; the code follows them.**
+
+## The worker
+
+`src/Branchyard.Reviews.Worker` is a process of its own (X1–X7, [README](../Branchyard.Reviews.Worker/README.md)): it claims and renews runs with raw SQL and hands every end to `/internal/reviews` (`WorkerEndpoints`, `RunHandoff`). It references no layer of this module; only the API writes a run's end. The reaper (`Reaper`, job `Reviews.ReapStalled`) is the only path for repeats.
 
 ## Layout
 
@@ -49,4 +53,4 @@ Architecture tests (`tests/Branchyard.Architecture.Tests`) and the banned-API an
 
 `dotnet test tests/Branchyard.Reviews.Tests`. Write the rules as tests of the use cases with the store replaced by a list in memory (see `StartRuleTests` and `RunEventTests`); add a test on a real database for anything the database enforces (unique indexes, constraints) in the data tests of the repository. Name each test after the PRD requirement it checks.
 
-The store tests of the template run on the in-memory provider: they do not check how a query is translated or how the database compares text and ids. Text search (`Contains`) follows the database collation: on SQL Server it is usually case-insensitive and on PostgreSQL case-sensitive, so decide the rule you want and normalise in the store. The repository's data tests check the patterns the template uses (paging by sort value and id) on a real PostgreSQL and SQL Server (`KeysetPagingContract`); add a test there for any other query shape you introduce.
+The in-memory store tests do not check query translation or text collation (PostgreSQL compares text case-sensitively): add a data test on PostgreSQL (`PostgreSqlTests`, `WorkerTests`) for any new query shape or raw SQL.
