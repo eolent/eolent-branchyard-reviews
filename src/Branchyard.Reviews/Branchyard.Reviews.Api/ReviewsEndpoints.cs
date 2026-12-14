@@ -17,7 +17,7 @@ public static class ReviewsEndpoints
     public static IEndpointRouteBuilder MapEolentReviews(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-        endpoints.MapReviewTargetOperations();
+        endpoints.MapReviewOperations();
         return endpoints;
     }
 }

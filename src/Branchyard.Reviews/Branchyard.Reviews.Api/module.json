@@ -4,25 +4,58 @@
   "version": "0.2.0-alpha.9",
   "displayName": "Reviews",
   "description": "Reviews the open pull requests of enabled repositories and shows the concerns in Branchyard; it never writes to the code host.",
+  "dependencies": [
+    {
+      "name": "sources"
+    }
+  ],
   "permissions": [
     {
-      "name": "Reviews.ReviewTargets",
-      "displayName": "ReviewTargets"
+      "name": "Reviews.Targets",
+      "displayName": "Review targets"
     },
     {
-      "name": "Reviews.ReviewTargets.Read",
-      "displayName": "Read ReviewTargets",
-      "parent": "Reviews.ReviewTargets"
+      "name": "Reviews.Targets.Read",
+      "displayName": "Read review targets",
+      "parent": "Reviews.Targets"
     },
     {
-      "name": "Reviews.ReviewTargets.Create",
-      "displayName": "Create ReviewTargets",
-      "parent": "Reviews.ReviewTargets"
+      "name": "Reviews.Targets.Manage",
+      "displayName": "Manage review targets",
+      "parent": "Reviews.Targets"
     },
     {
-      "name": "Reviews.ReviewTargets.Update",
-      "displayName": "Change ReviewTargets",
-      "parent": "Reviews.ReviewTargets"
+      "name": "Reviews.Runs",
+      "displayName": "Review runs"
+    },
+    {
+      "name": "Reviews.Runs.Read",
+      "displayName": "Read reviews",
+      "parent": "Reviews.Runs"
+    },
+    {
+      "name": "Reviews.Runs.Request",
+      "displayName": "Ask for another round",
+      "parent": "Reviews.Runs"
+    },
+    {
+      "name": "Reviews.Runs.Cancel",
+      "displayName": "Cancel a review",
+      "parent": "Reviews.Runs"
+    },
+    {
+      "name": "Reviews.Findings",
+      "displayName": "Findings"
+    },
+    {
+      "name": "Reviews.Findings.Read",
+      "displayName": "Read findings",
+      "parent": "Reviews.Findings"
+    },
+    {
+      "name": "Reviews.Findings.Resolve",
+      "displayName": "Resolve findings",
+      "parent": "Reviews.Findings"
     }
   ],
   "entities": [
@@ -30,44 +63,167 @@
       "name": "ReviewTarget",
       "tenancy": "tenantScoped",
       "auditing": true
+    },
+    {
+      "name": "ReviewRun",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    },
+    {
+      "name": "Finding",
+      "tenancy": "tenantScoped",
+      "auditing": true,
+      "sensitiveProperties": [
+        "file",
+        "title",
+        "comment",
+        "evidence",
+        "verification",
+        "suggestedFix"
+      ]
+    },
+    {
+      "name": "ReviewOutcome",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    }
+  ],
+  "errors": [
+    {
+      "code": "Reviews.Targets.ProjectNotFound",
+      "status": 422,
+      "description": "The sources module does not know the project."
+    },
+    {
+      "code": "Reviews.Targets.AlreadyATarget",
+      "status": 409,
+      "description": "The project is a review target already."
+    },
+    {
+      "code": "Reviews.Runs.NotInProgress",
+      "status": 409,
+      "description": "The run is not waiting, queued or running, or it is being stopped already."
+    },
+    {
+      "code": "Reviews.Runs.TargetDisabled",
+      "status": 409,
+      "description": "The project is no enabled review target, or it is deactivated."
+    },
+    {
+      "code": "Reviews.Runs.PullRequestClosed",
+      "status": 409,
+      "description": "The pull request is not open."
+    },
+    {
+      "code": "Reviews.Runs.RunInProgress",
+      "status": 409,
+      "description": "A run of the same head is waiting, queued or running."
+    },
+    {
+      "code": "Reviews.Runs.RefusedByRule",
+      "status": 409,
+      "description": "A start rule of another add-on refused the run.",
+      "arguments": [
+        "rule"
+      ]
     }
   ],
   "operations": [
     {
-      "operationId": "reviewsReviewTargetsList",
-      "method": "GET",
-      "path": "/api/v1/reviewtargets",
-      "description": "The ReviewTargets of the current tenant.",
-      "permission": "Reviews.ReviewTargets.Read",
-      "tenancy": "tenantScoped",
-      "entity": "ReviewTarget"
-    },
-    {
-      "operationId": "reviewsReviewTargetsCreate",
-      "method": "POST",
-      "path": "/api/v1/reviewtargets",
-      "description": "Create a ReviewTarget.",
-      "permission": "Reviews.ReviewTargets.Create",
-      "tenancy": "tenantScoped",
-      "entity": "ReviewTarget"
-    },
-    {
-      "operationId": "reviewsReviewTargetsGet",
-      "method": "GET",
-      "path": "/api/v1/reviewtargets/{reviewtargetId}",
-      "description": "One ReviewTarget of the current tenant.",
-      "permission": "Reviews.ReviewTargets.Read",
-      "tenancy": "tenantScoped",
-      "entity": "ReviewTarget"
-    },
-    {
-      "operationId": "reviewsReviewTargetsUpdate",
+      "operationId": "reviewsFindingsResolve",
       "method": "PATCH",
-      "path": "/api/v1/reviewtargets/{reviewtargetId}",
-      "description": "Change a ReviewTarget (JSON Merge Patch).",
-      "permission": "Reviews.ReviewTargets.Update",
+      "path": "/api/v1/review-findings/{findingId}",
+      "description": "Mark a finding resolved or not resolved again (F3; JSON Merge Patch of isResolved).",
+      "permission": "Reviews.Findings.Resolve",
+      "tenancy": "tenantScoped",
+      "entity": "Finding"
+    },
+    {
+      "operationId": "reviewsRunsList",
+      "method": "GET",
+      "path": "/api/v1/review-runs",
+      "description": "The newest 100 runs of a pull request (query pullRequestId), newest first; hasMore says older ones exist (F1).",
+      "permission": "Reviews.Runs.Read",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewRun"
+    },
+    {
+      "operationId": "reviewsRunsRequest",
+      "method": "POST",
+      "path": "/api/v1/review-runs",
+      "description": "Another round: a manual run of the pull request's current head (R2).",
+      "permission": "Reviews.Runs.Request",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewRun"
+    },
+    {
+      "operationId": "reviewsRunsGet",
+      "method": "GET",
+      "path": "/api/v1/review-runs/{runId}",
+      "description": "One run.",
+      "permission": "Reviews.Runs.Read",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewRun"
+    },
+    {
+      "operationId": "reviewsRunsCancel",
+      "method": "POST",
+      "path": "/api/v1/review-runs/{runId}/cancel",
+      "description": "Cancel a run that is waiting, queued or running (R7).",
+      "permission": "Reviews.Runs.Cancel",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewRun"
+    },
+    {
+      "operationId": "reviewsFindingsList",
+      "method": "GET",
+      "path": "/api/v1/review-runs/{runId}/findings",
+      "description": "The findings of a run by severity, file and line; filters unresolved=true and severity (F2).",
+      "permission": "Reviews.Findings.Read",
+      "tenancy": "tenantScoped",
+      "entity": "Finding"
+    },
+    {
+      "operationId": "reviewsTargetsList",
+      "method": "GET",
+      "path": "/api/v1/review-targets",
+      "description": "The review targets, newest first.",
+      "permission": "Reviews.Targets.Read",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    },
+    {
+      "operationId": "reviewsTargetsCreate",
+      "method": "POST",
+      "path": "/api/v1/review-targets",
+      "description": "Make a project of sources a review target (T1).",
+      "permission": "Reviews.Targets.Manage",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    },
+    {
+      "operationId": "reviewsTargetsGet",
+      "method": "GET",
+      "path": "/api/v1/review-targets/{targetId}",
+      "description": "One review target.",
+      "permission": "Reviews.Targets.Read",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    },
+    {
+      "operationId": "reviewsTargetsUpdate",
+      "method": "PATCH",
+      "path": "/api/v1/review-targets/{targetId}",
+      "description": "Change a target's options, disable or enable it (T2, T3; JSON Merge Patch).",
+      "permission": "Reviews.Targets.Manage",
       "tenancy": "tenantScoped",
       "entity": "ReviewTarget"
     }
-  ]
+  ],
+  "localization": {
+    "defaultCulture": "en",
+    "resources": [
+      "i18n/en.json"
+    ]
+  }
 }

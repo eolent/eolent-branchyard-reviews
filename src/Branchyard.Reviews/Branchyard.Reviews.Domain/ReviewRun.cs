@@ -283,12 +283,69 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
         Finish(RunStatus.Completed, null, now);
     }
 
-    /// <summary>The run failed (X2, X7) with a failure reason code.</summary>
+    /// <summary>
+    /// The run failed (X2, X7) with a failure reason code. A run that was told to stop ends as its <see cref="StopReasonCode"/> says instead (superseded or cancelled), as the reaper ends a stopped
+    /// run that stalled (ERD section 5): its head was replaced or its pull request closed, and a failure of a run nobody waits for must not become the head's outcome (OC2).
+    /// </summary>
     public void Fail(string reasonCode, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reasonCode);
         Require(Status == RunStatus.Running, "failed");
+        if (StopRequested)
+        {
+            EndStopped(now);
+            return;
+        }
+
         Finish(RunStatus.Failed, reasonCode, now);
+    }
+
+    /// <summary>
+    /// A new run of a head, as the start rules decided (ERD section 4, step 4): queued when they allowed it, skipped with the refusing rule's code otherwise. Waiting for checks (W1) needs a build
+    /// status that <c>sources</c> does not offer, so a run is never waiting yet.
+    /// </summary>
+    public static ReviewRun New(Guid id, Guid projectId, Guid pullRequestId, int pullRequestNumber, string headCommit, string? targetBranch, bool isFromFork, RunTrigger trigger,
+        RunTriggerSource triggerSource, Guid? requestedBy, string? model, string? skippedFor, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(headCommit);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pullRequestNumber, 1);
+        if ((triggerSource == RunTriggerSource.Event && trigger != RunTrigger.Automatic) || (triggerSource == RunTriggerSource.Ui && trigger != RunTrigger.Manual))
+        {
+            throw new ArgumentException($"A run asked by {triggerSource} is not {trigger}.", nameof(trigger));
+        }
+
+        if ((triggerSource == RunTriggerSource.Ui) != requestedBy.HasValue)
+        {
+            throw new ArgumentException("A person is named exactly when a person asked.", nameof(requestedBy));
+        }
+
+        var run = new ReviewRun
+        {
+            Id = id,
+            ProjectId = projectId,
+            PullRequestId = pullRequestId,
+            PullRequestNumber = pullRequestNumber,
+            HeadCommit = headCommit,
+            TargetBranch = targetBranch,
+            IsFromFork = isFromFork,
+            Trigger = trigger,
+            TriggerSource = triggerSource,
+            RequestedBy = requestedBy,
+            Model = model,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        if (skippedFor is null)
+        {
+            run.Status = RunStatus.Queued;
+            run.QueuedAt = now;
+        }
+        else
+        {
+            run.Finish(RunStatus.Skipped, skippedFor, now);
+        }
+
+        return run;
     }
 
     private void EndOrStop(RunStatus terminal, string reasonCode, DateTimeOffset now)

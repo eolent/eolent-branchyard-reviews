@@ -1,0 +1,16 @@
+{
+  "Reviews.Targets.ProjectNotFound.Title": "Project not found",
+  "Reviews.Targets.ProjectNotFound.Detail": "The sources module does not know this project.",
+  "Reviews.Targets.AlreadyATarget.Title": "Already a review target",
+  "Reviews.Targets.AlreadyATarget.Detail": "This project is a review target already.",
+  "Reviews.Runs.NotInProgress.Title": "Run not in progress",
+  "Reviews.Runs.NotInProgress.Detail": "The run is not waiting, queued or running, or it is being stopped already.",
+  "Reviews.Runs.TargetDisabled.Title": "Reviews are off for this project",
+  "Reviews.Runs.TargetDisabled.Detail": "The project is not an enabled review target, or it is deactivated.",
+  "Reviews.Runs.PullRequestClosed.Title": "Pull request not open",
+  "Reviews.Runs.PullRequestClosed.Detail": "The pull request is not open.",
+  "Reviews.Runs.RunInProgress.Title": "A review is in progress",
+  "Reviews.Runs.RunInProgress.Detail": "A review of this head is waiting, queued or running.",
+  "Reviews.Runs.RefusedByRule.Title": "Review refused by a rule",
+  "Reviews.Runs.RefusedByRule.Detail": "A start rule of another add-on refused the review ({rule})."
+}

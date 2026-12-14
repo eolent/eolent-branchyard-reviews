@@ -1,0 +1,10 @@
+{
+  "manifestVersion": "0.2",
+  "name": "sources",
+  "version": "0.2.0-alpha.8",
+  "displayName": "Sources (fake)",
+  "description": "A stand-in for Branchyard's sources module in the reviews module's tests: it declares the module the reviews module depends on and registers fakes of its Contracts.",
+  "permissions": [],
+  "entities": [],
+  "operations": []
+}

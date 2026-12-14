@@ -143,7 +143,19 @@ public sealed class RunEventTests
         run.Supersede(Now);
         Assert.Throws<InvalidOperationException>(() => run.Complete("late", 0, 0, Now));
         run.Fail(ReasonCodes.Stalled, Now);
-        Assert.Equal(RunStatus.Failed, run.Status);
+        Assert.Equal(RunStatus.Superseded, run.Status);
+        Assert.Equal(ReasonCodes.NewerHead, run.ReasonCode);
+    }
+
+    // ERD section 5: a stopped run that fails or stalls ends as its stop reason says, so a failure nobody waits for never becomes the outcome of a head (OC2).
+    [Fact]
+    public void A_run_told_to_stop_that_fails_ends_cancelled_when_its_pull_request_closed()
+    {
+        var run = Run(RunStatus.Running);
+        run.Cancel(ReasonCodes.PullRequestClosed, Now);
+        run.Fail(ReasonCodes.CloneFailed, Now);
+        Assert.Equal(RunStatus.Cancelled, run.Status);
+        Assert.Equal(ReasonCodes.PullRequestClosed, run.ReasonCode);
     }
 
     public static TheoryData<string, bool> FailureReasons() => new()

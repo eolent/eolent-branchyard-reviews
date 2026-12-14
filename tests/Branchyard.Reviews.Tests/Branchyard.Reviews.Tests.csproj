@@ -21,6 +21,11 @@
     <ProjectReference Include="..\..\src\Branchyard.Reviews\Branchyard.Reviews\Branchyard.Reviews.csproj" />
   </ItemGroup>
 
+  <!-- The stand-in sources module reads its manifest from this assembly, as every EolentModule does. -->
+  <ItemGroup>
+    <EmbeddedResource Include="FakeSourcesModule/module.json" LogicalName="module.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
