@@ -146,7 +146,7 @@ The precedence of OC2 (completed beats `failed`, `failed` beats `skipped`, `skip
 
 ## 4. Starting a run safely
 
-Asking for a run (R1, R2, an extension's request, the reaper's repeat of X2) runs in **one transaction**. An event whose head already has a run of any state is ignored before step 1 (R1), and a refusal by the same-head rule is not stored, so a `sameHead` run never exists:
+Asking for a run (R1, R2, an extension's request, the reaper's repeat of X2) runs in **one transaction**. An event whose head already has a run of any state is ignored before step 1 (R1), except a draft that became ready whose head has only `skipped` runs with the reason `draft` (R3 rule 5), and a refusal by the same-head rule is not stored, so a `sameHead` run never exists:
 
 1. Read the pull request and the project through the `sources` Contracts, the target, and the runs of the pull request that are in progress or belong to its head.
 2. Apply the chain of start rules (R3): the module's own rules, then those of other add-ons, in a fixed order. They are pure functions of what step 1 read, which is what the table tests of the PRD exercise.
