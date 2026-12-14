@@ -1,0 +1,7 @@
+# Branchyard Reviews
+
+An add-on to [Branchyard](https://github.com/eolent/eolent-branchyard) that reviews the open pull requests of the repositories you enable with an LLM, and shows the concerns in Branchyard: a column in the pull request list, a review page, **Copy concerns** for pasting into a coding agent, and **another round** on demand. It reads pull requests through Branchyard's `sources` module and never writes to the code host.
+
+Built on [Eolent](https://github.com/eolent/eolent) (.NET API and React web), like Branchyard. **Nothing is built yet**: the design comes first.
+
+Licence: Apache-2.0.

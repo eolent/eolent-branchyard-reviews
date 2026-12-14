@@ -1,0 +1,12 @@
+# Dependency updates. Only GitHub Actions for now; each ecosystem is added with the code that needs it.
+# Dependabot commits carry no sign-off; the DCO check exempts them. When you add an ecosystem or a directory here,
+# add its files to DEPENDABOT_PATHS in .github/workflows/dco.yml, or the DCO check refuses Dependabot's commits to them. Workflows that use actions and may be bumped by Dependabot must be listed there too (ci, release and host; dco.yml and the leak-check workflows have no `uses:` on purpose and are never exempt).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: deps
