@@ -88,6 +88,7 @@ public static class ReviewEndpoints
         endpoints.MapGet("/api/v1/review-runs", (Func<HttpContext, ReviewRunService, Task<IResult>>)ListRunsAsync)
             .RequirePermission(ReviewPermissions.RunsRead)
             .EolentOperation(Module, "reviewsRunsList", Tenancy.TenantScoped, "ReviewRun", "The newest 100 runs of a pull request (query pullRequestId), newest first; hasMore says older ones exist (F1).")
+            .WithQueryParameter("pullRequestId", "string", "The pull request whose runs are listed.", required: true, format: "uuid")
             .Produces<ReviewRunListResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/review-runs", (Func<HttpContext, ReviewRunService, Task<IResult>>)RequestRunAsync)
             .RequirePermission(ReviewPermissions.RunsRequest)
@@ -110,6 +111,8 @@ public static class ReviewEndpoints
         endpoints.MapGet("/api/v1/review-runs/{runId}/findings", (Func<string, HttpContext, FindingService, Task<IResult>>)ListFindingsAsync)
             .RequirePermission(ReviewPermissions.FindingsRead)
             .EolentOperation(Module, "reviewsFindingsList", Tenancy.TenantScoped, "Finding", "The findings of a run by severity, file and line; filters unresolved=true and severity (F2).")
+            .WithQueryParameter("unresolved", "boolean", "true: only the findings not resolved yet.")
+            .WithQueryParameter("severity", "string", "Only the findings of this severity: critical, warning, info or nitpick.")
             .Produces<FindingListResponse>(StatusCodes.Status200OK);
         endpoints.MapPatch("/api/v1/review-findings/{findingId}", (Func<string, HttpContext, FindingService, Task<IResult>>)ResolveFindingAsync)
             .RequirePermission(ReviewPermissions.FindingsResolve)
