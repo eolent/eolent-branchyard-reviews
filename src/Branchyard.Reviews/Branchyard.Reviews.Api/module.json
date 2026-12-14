@@ -1,0 +1,73 @@
+{
+  "manifestVersion": "0.2",
+  "name": "reviews",
+  "version": "0.2.0-alpha.9",
+  "displayName": "Reviews",
+  "description": "The Reviews module: say here what it is for.",
+  "permissions": [
+    {
+      "name": "Reviews.ReviewTargets",
+      "displayName": "ReviewTargets"
+    },
+    {
+      "name": "Reviews.ReviewTargets.Read",
+      "displayName": "Read ReviewTargets",
+      "parent": "Reviews.ReviewTargets"
+    },
+    {
+      "name": "Reviews.ReviewTargets.Create",
+      "displayName": "Create ReviewTargets",
+      "parent": "Reviews.ReviewTargets"
+    },
+    {
+      "name": "Reviews.ReviewTargets.Update",
+      "displayName": "Change ReviewTargets",
+      "parent": "Reviews.ReviewTargets"
+    }
+  ],
+  "entities": [
+    {
+      "name": "ReviewTarget",
+      "tenancy": "tenantScoped",
+      "auditing": true
+    }
+  ],
+  "operations": [
+    {
+      "operationId": "reviewsReviewTargetsList",
+      "method": "GET",
+      "path": "/api/v1/reviewtargets",
+      "description": "The ReviewTargets of the current tenant.",
+      "permission": "Reviews.ReviewTargets.Read",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    },
+    {
+      "operationId": "reviewsReviewTargetsCreate",
+      "method": "POST",
+      "path": "/api/v1/reviewtargets",
+      "description": "Create a ReviewTarget.",
+      "permission": "Reviews.ReviewTargets.Create",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    },
+    {
+      "operationId": "reviewsReviewTargetsGet",
+      "method": "GET",
+      "path": "/api/v1/reviewtargets/{reviewtargetId}",
+      "description": "One ReviewTarget of the current tenant.",
+      "permission": "Reviews.ReviewTargets.Read",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    },
+    {
+      "operationId": "reviewsReviewTargetsUpdate",
+      "method": "PATCH",
+      "path": "/api/v1/reviewtargets/{reviewtargetId}",
+      "description": "Change a ReviewTarget (JSON Merge Patch).",
+      "permission": "Reviews.ReviewTargets.Update",
+      "tenancy": "tenantScoped",
+      "entity": "ReviewTarget"
+    }
+  ]
+}
