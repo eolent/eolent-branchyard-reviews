@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -27,16 +28,21 @@ public sealed class ApiClient
     /// <summary>The header of the credential (the API's <c>WorkerEndpoints.KeyHeader</c>).</summary>
     public const string KeyHeader = "X-Reviews-Worker-Key";
 
+    /// <summary>The waits before each repeat of a report that met a server error or no answer: a finished review is not given up on one failure, and the reaper is the backstop.</summary>
+    public static readonly IReadOnlyList<TimeSpan> DefaultRetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
+
     private readonly HttpClient _http;
     private readonly string _key;
+    private readonly IReadOnlyList<TimeSpan> _retryDelays;
 
     /// <summary>Creates the client; <paramref name="http"/> has the API's internal address as its base address.</summary>
-    public ApiClient(HttpClient http, string key)
+    public ApiClient(HttpClient http, string key, IReadOnlyList<TimeSpan>? retryDelays = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         _http = http;
         _key = key;
+        _retryDelays = retryDelays ?? DefaultRetryDelays;
     }
 
     /// <summary>Hands the reviewer's answer over.</summary>
@@ -57,17 +63,45 @@ public sealed class ApiClient
     private async Task<ReportOutcome> SendAsync(ClaimedRun run, string what, object body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                var status = await SendOnceAsync(run, what, body, cancellationToken).ConfigureAwait(false);
+                switch (status)
+                {
+                    case HttpStatusCode.NoContent or HttpStatusCode.OK:
+                        return ReportOutcome.Taken;
+                    case HttpStatusCode.Conflict:
+                        // Also the answer to a repeat of a report the API took before the connection failed: the run is no longer running.
+                        return ReportOutcome.NotClaimed;
+                    case >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests when attempt < _retryDelays.Count:
+                        break;
+                    default:
+                        throw new HttpRequestException($"The API answered {(int)status} to the {what} of run {run.Id}.", null, status);
+                }
+            }
+            catch (HttpRequestException e) when (e.StatusCode is null && attempt < _retryDelays.Count)
+            {
+                // No answer (the API restarts, the connection dropped): try again.
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < _retryDelays.Count)
+            {
+                // The request timed out: try again.
+            }
+
+            await Task.Delay(_retryDelays[attempt], cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<HttpStatusCode> SendOnceAsync(ClaimedRun run, string what, object body, CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"internal/reviews/runs/{run.Id}/{what}", UriKind.Relative))
         {
             Content = JsonContent.Create(body, options: JsonSerializerOptions.Web),
         };
         request.Headers.Add(KeyHeader, _key);
         using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        return response.StatusCode switch
-        {
-            HttpStatusCode.NoContent or HttpStatusCode.OK => ReportOutcome.Taken,
-            HttpStatusCode.Conflict => ReportOutcome.NotClaimed,
-            _ => throw new HttpRequestException($"The API answered {(int)response.StatusCode} to the {what} of run {run.Id}.", null, response.StatusCode),
-        };
+        return response.StatusCode;
     }
 }

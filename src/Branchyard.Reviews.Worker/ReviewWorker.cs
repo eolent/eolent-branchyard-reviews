@@ -83,7 +83,19 @@ public sealed partial class ReviewWorker
             using var timer = new PeriodicTimer(_options.HeartbeatInterval);
             while (await timer.WaitForNextTickAsync(review.Token).ConfigureAwait(false))
             {
-                var stopRequested = await _claims.HeartbeatAsync(run.Id, worker, review.Token).ConfigureAwait(false);
+                bool? stopRequested;
+                try
+                {
+                    stopRequested = await _claims.HeartbeatAsync(run.Id, worker, review.Token).ConfigureAwait(false);
+                }
+#pragma warning disable CA1031 // A failed heartbeat (a dropped connection, a timeout) must not throw away the review: it is tried again at the next tick, and the reaper is the backstop.
+                catch (Exception e) when (e is not OperationCanceledException)
+#pragma warning restore CA1031
+                {
+                    LogHeartbeatError(e, run.Id);
+                    continue;
+                }
+
                 if (stopRequested != false)
                 {
                     stop = stopRequested is null ? StopSignal.Lost : StopSignal.Stop;
@@ -147,6 +159,9 @@ public sealed partial class ReviewWorker
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Claimed run {RunId}.")]
     private partial void LogClaimed(Guid runId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The heartbeat of run {RunId} failed; it is tried again at the next tick.")]
+    private partial void LogHeartbeatError(Exception exception, Guid runId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The reviewer failed on run {RunId}.")]
     private partial void LogReviewerError(Exception exception, Guid runId);

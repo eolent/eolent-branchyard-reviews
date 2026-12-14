@@ -7,13 +7,19 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 
 // The review worker process. Its environment: REVIEWS_WORKER_DATABASE (the application's PostgreSQL), REVIEWS_WORKER_API (the API's internal address) and REVIEWS_WORKER_KEY (the credential
-// the API's Reviews:Worker:Key expects). It holds nothing else: no key ring, no LLM key in this build (the fake reviewer), no clone credential.
+// the API's Reviews:Worker:Key expects), and REVIEWS_WORKER_FAKE_REVIEWER=true while the fake reviewer is the only one. It holds nothing else: no key ring, no LLM key in this build (the fake reviewer), no clone credential.
 var builder = Host.CreateApplicationBuilder(args);
 string Required(string name) => builder.Configuration[name] is { Length: > 0 } value ? value : throw new InvalidOperationException($"Set {name}.");
 
 var database = Required("REVIEWS_WORKER_DATABASE");
 var api = new Uri(Required("REVIEWS_WORKER_API"), UriKind.Absolute);
 var key = Required("REVIEWS_WORKER_KEY");
+
+// This build has only the fake reviewer, which answers one made-up finding on every head. It never runs by accident: a deployment must opt in.
+if (!string.Equals(builder.Configuration["REVIEWS_WORKER_FAKE_REVIEWER"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("This build of the worker has only the fake reviewer, which writes made-up findings. Set REVIEWS_WORKER_FAKE_REVIEWER=true to run it (tests and demos only).");
+}
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new WorkerOptions());

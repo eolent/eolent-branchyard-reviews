@@ -9,7 +9,7 @@ A process of its own that does the reviews of the `reviews` module (PRD section 
 3. **Asks the reviewer.** This build has the fake reviewer only (`FakeReviewer`): it reads no code, calls no model and answers one warning. The LLM reviewer and the clone (X3, X5) come later.
 4. **Hands the result to the API** (`POST /internal/reviews/runs/{id}/result`, `/failure` or `/stopped`). The API checks the answer (X6), stores the findings, ends the run, updates the outcome of its head and publishes `reviews.run.completed`, all in one transaction (X7). The worker writes no end of a run itself.
 
-In the database it only claims and renews. It references no project of the module, holds no key ring and calls no result sink. A run it leaves behind (a crash, a lost connection) is failed as `stalled` by the API's reaper after the run timeout and asked again once (X2).
+In the database it only claims and renews. It references no project of the module, holds no key ring and calls no result sink. A failed heartbeat is tried again at the next tick, and a report that meets a server error or no answer is sent again up to three times. A run it still leaves behind (a crash, a lost connection) is failed as `stalled` by the API's reaper after the run timeout and asked again once (X2).
 
 ## Settings (environment)
 
@@ -18,6 +18,7 @@ In the database it only claims and renews. It references no project of the modul
 | `REVIEWS_WORKER_DATABASE` | The connection string of the application's PostgreSQL database. |
 | `REVIEWS_WORKER_API` | The API's internal address, for example `http://host:8080/`. Do not route `/internal` through the public proxy. |
 | `REVIEWS_WORKER_KEY` | The worker process's credential, at least 32 characters. The API must have the same value as `Reviews:Worker:Key` (environment `Reviews__Worker__Key`). Without it the API answers 404 on `/internal/reviews`. |
+| `REVIEWS_WORKER_FAKE_REVIEWER` | Must be `true`: this build has only the fake reviewer, which writes one made-up finding on every head, so the process refuses to start unless a deployment opts in (tests and demos). |
 
 The credential authenticates the process, not a run: the API takes a report only for a run that is `running` and claimed by the instance id the report names, and a report for any other run changes nothing (409).
 
@@ -25,6 +26,7 @@ The credential authenticates the process, not a run: the API takes a report only
 REVIEWS_WORKER_DATABASE="Host=...;Database=...;Username=...;Password=..." \
 REVIEWS_WORKER_API=http://localhost:5000/ \
 REVIEWS_WORKER_KEY=... \
+REVIEWS_WORKER_FAKE_REVIEWER=true \
 dotnet run --project src/Branchyard.Reviews.Worker
 ```
 
