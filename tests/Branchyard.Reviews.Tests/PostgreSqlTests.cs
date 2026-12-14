@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Reviews.Domain;
 using Branchyard.Reviews.Infrastructure;
@@ -68,6 +70,43 @@ public sealed class PostgreSqlTests(PostgreSqlFixture fixture)
                 Assert.Equal("main", row.Name);
                 Assert.Equal(TenantA, row.TenantId);
             }
+        }
+    }
+
+    // The cursor's tie-break (Id) is compared by the database, in the same order it sorts by: rows of one instant are neither skipped nor repeated across pages.
+    [Fact]
+    public async Task Keyset_pages_of_rows_with_the_same_instant_hold_every_row_once()
+    {
+        var builder = new DbContextOptionsBuilder<DataContext>();
+        builder.UseEolentPostgreSql(fixture.ConnectionString(nameof(Keyset_pages_of_rows_with_the_same_instant_hold_every_row_once)));
+        var now = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
+        using (AmbientTenantContext.Use(TenantA))
+        {
+            var ids = Enumerable.Range(0, 7).Select(static _ => Guid.NewGuid()).ToList();
+            await using (var context = new DataContext(builder.Options, [new ReviewTargetModel()]))
+            {
+                context.AddRange(ids.Select(id => new ReviewTarget { Id = id, Name = "t", CreatedAt = now, UpdatedAt = now }));
+                await context.SaveChangesAsync();
+            }
+
+            var seen = new List<Guid>();
+            Branchyard.Reviews.Application.ReviewTargetPosition? after = null;
+            while (true)
+            {
+                await using var context = new DataContext(builder.Options, [new ReviewTargetModel()]);
+                var page = await new EfReviewTargetStore(context).ListAsync(3, after, CancellationToken.None);
+                seen.AddRange(page.Items.Select(static r => r.Id));
+                if (!page.HasMore)
+                {
+                    break;
+                }
+
+                var last = page.Items[^1];
+                after = new(last.CreatedAt, last.Id);
+            }
+
+            Assert.Equal(ids.Count, seen.Count);
+            Assert.Equal(ids.OrderBy(static i => i).ToHashSet(), seen.ToHashSet());
         }
     }
 }
