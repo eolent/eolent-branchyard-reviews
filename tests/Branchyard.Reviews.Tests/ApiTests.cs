@@ -151,6 +151,27 @@ public sealed class ApiTests : IAsyncDisposable
 
         var list = await _client.GetFromJsonAsync<JsonElement>(U($"/api/v1/review-runs?pullRequestId={pullRequest.Id}"));
         Assert.Single(list.GetProperty("items").EnumerateArray());
+        Assert.False(list.GetProperty("hasMore").GetBoolean());
+    }
+
+    [Fact]
+    public async Task F1_the_run_list_shows_the_newest_100_and_says_that_older_ones_exist()
+    {
+        var pullRequest = Guid.CreateVersion7();
+        var start = DateTimeOffset.UtcNow;
+        using (AmbientTenantContext.Use(ConformanceFixture.TenantA))
+        {
+            using var scope = _host.Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<EolentDbContext>();
+            context.AddRange(Enumerable.Range(0, 101).Select(i => ReviewRun.New(Guid.CreateVersion7(), _project.Id, pullRequest, 7, "h" + i, "main", false, RunTrigger.Automatic,
+                RunTriggerSource.Event, null, null, ReasonCodes.Draft, start.AddSeconds(i))));
+            await context.SaveChangesAsync();
+        }
+
+        var list = await _client.GetFromJsonAsync<JsonElement>(U($"/api/v1/review-runs?pullRequestId={pullRequest}"));
+        Assert.Equal(100, list.GetProperty("items").GetArrayLength());
+        Assert.True(list.GetProperty("hasMore").GetBoolean());
+        Assert.Equal("h100", list.GetProperty("items")[0].GetProperty("headCommit").GetString());
     }
 
     [Fact]

@@ -33,8 +33,8 @@ public sealed record ReviewRunResponse(Guid Id, Guid ProjectId, Guid PullRequest
     int? OutputTokens, decimal? CostUsd, string? Summary, int FindingsDropped, int FindingsOverLimit, string? Notes, DateTimeOffset? QueuedAt, DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt, string Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
-/// <summary>The runs of a pull request, newest first.</summary>
-public sealed record ReviewRunListResponse(IReadOnlyList<ReviewRunResponse> Items);
+/// <summary>The newest runs of a pull request (at most 100), newest first; <paramref name="HasMore"/> says that older runs exist and are not listed.</summary>
+public sealed record ReviewRunListResponse(IReadOnlyList<ReviewRunResponse> Items, bool HasMore);
 
 /// <summary>A finding as the API shows it (F1). Its texts can contain code of the repository (F5).</summary>
 public sealed record FindingResponse(Guid Id, Guid RunId, int Ordinal, string File, int? StartLine, int? EndLine, string Severity, decimal? Confidence, string? Type, string? Category,
@@ -87,7 +87,7 @@ public static class ReviewEndpoints
 
         endpoints.MapGet("/api/v1/review-runs", (Func<HttpContext, ReviewRunService, Task<IResult>>)ListRunsAsync)
             .RequirePermission(ReviewPermissions.RunsRead)
-            .EolentOperation(Module, "reviewsRunsList", Tenancy.TenantScoped, "ReviewRun", "The runs of a pull request (query pullRequestId), newest first (F1).")
+            .EolentOperation(Module, "reviewsRunsList", Tenancy.TenantScoped, "ReviewRun", "The newest 100 runs of a pull request (query pullRequestId), newest first; hasMore says older ones exist (F1).")
             .Produces<ReviewRunListResponse>(StatusCodes.Status200OK);
         endpoints.MapPost("/api/v1/review-runs", (Func<HttpContext, ReviewRunService, Task<IResult>>)RequestRunAsync)
             .RequirePermission(ReviewPermissions.RunsRequest)
@@ -221,8 +221,8 @@ public static class ReviewEndpoints
             throw new EolentValidationException([ValidationItem.InvalidParameter("pullRequestId")]);
         }
 
-        var runs = await service.ListForPullRequestAsync(pullRequestId, context.RequestAborted).ConfigureAwait(false);
-        return Results.Json(new ReviewRunListResponse([.. runs.Select(Show)]));
+        var page = await service.ListForPullRequestAsync(pullRequestId, context.RequestAborted).ConfigureAwait(false);
+        return Results.Json(new ReviewRunListResponse([.. page.Items.Select(Show)], page.HasMore));
     }
 
     private static async Task<IResult> RequestRunAsync(HttpContext context, ReviewRunService service)

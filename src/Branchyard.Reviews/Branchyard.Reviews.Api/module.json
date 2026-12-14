@@ -142,7 +142,7 @@
       "operationId": "reviewsRunsList",
       "method": "GET",
       "path": "/api/v1/review-runs",
-      "description": "The runs of a pull request (query pullRequestId), newest first (F1).",
+      "description": "The newest 100 runs of a pull request (query pullRequestId), newest first; hasMore says older ones exist (F1).",
       "permission": "Reviews.Runs.Read",
       "tenancy": "tenantScoped",
       "entity": "ReviewRun"

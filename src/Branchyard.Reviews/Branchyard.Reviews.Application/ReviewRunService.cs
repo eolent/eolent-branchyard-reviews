@@ -115,8 +115,12 @@ public sealed class ReviewRunService
     public async Task<ReviewRun> GetRequiredAsync(Guid id, CancellationToken cancellationToken)
         => await _runs.GetAsync(id, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
 
-    /// <summary>The runs of a pull request, newest first (F1).</summary>
-    public Task<IReadOnlyList<ReviewRun>> ListForPullRequestAsync(Guid pullRequestId, CancellationToken cancellationToken) => _runs.ListForPullRequestAsync(pullRequestId, MaxRuns, cancellationToken);
+    /// <summary>The newest <see cref="MaxRuns"/> runs of a pull request, newest first (F1); <see cref="Page{T}.HasMore"/> says that older ones exist.</summary>
+    public async Task<Page<ReviewRun>> ListForPullRequestAsync(Guid pullRequestId, CancellationToken cancellationToken)
+    {
+        var rows = await _runs.ListForPullRequestAsync(pullRequestId, MaxRuns + 1, cancellationToken).ConfigureAwait(false);
+        return new Page<ReviewRun>([.. rows.Take(MaxRuns)], rows.Count > MaxRuns);
+    }
 
     /// <summary>The target as the start rules see it; a project that is no target, or that <c>sources</c> no longer knows, counts as a disabled target (rule 1).</summary>
     public static ReviewTargetState TargetState(ReviewTarget? target, ProjectInfo? project)
