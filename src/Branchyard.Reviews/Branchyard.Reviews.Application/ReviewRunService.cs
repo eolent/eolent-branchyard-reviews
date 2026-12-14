@@ -8,7 +8,6 @@ using Branchyard.Reviews.Domain;
 using Branchyard.Sources.Contracts;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Errors;
-using Eolent.Kernel.Identifiers;
 using Eolent.Kernel.Persistence;
 
 namespace Branchyard.Reviews.Application;
@@ -20,80 +19,57 @@ public sealed class ReviewRunService
     public const int MaxRuns = 100;
 
     private readonly IReviewRunStore _runs;
-    private readonly IReviewTargetStore _targets;
-    private readonly IPullRequestLookup _pullRequests;
-    private readonly IProjectLookup _projects;
-    private readonly IEnumerable<IReviewStartRule> _otherRules;
+    private readonly RunStarter _starter;
+    private readonly RunResults _results;
     private readonly ICallerAccessor _caller;
     private readonly IUnitOfWork _unit;
-    private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
 
     /// <summary>Creates the service.</summary>
-    public ReviewRunService(IReviewRunStore runs, IReviewTargetStore targets, IPullRequestLookup pullRequests, IProjectLookup projects, IEnumerable<IReviewStartRule> otherRules,
-        ICallerAccessor caller, IUnitOfWork unit, IIdGenerator ids, TimeProvider time)
+    public ReviewRunService(IReviewRunStore runs, RunStarter starter, RunResults results, ICallerAccessor caller, IUnitOfWork unit, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(runs);
-        ArgumentNullException.ThrowIfNull(targets);
-        ArgumentNullException.ThrowIfNull(pullRequests);
-        ArgumentNullException.ThrowIfNull(projects);
-        ArgumentNullException.ThrowIfNull(otherRules);
+        ArgumentNullException.ThrowIfNull(starter);
+        ArgumentNullException.ThrowIfNull(results);
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(unit);
-        ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(time);
         _runs = runs;
-        _targets = targets;
-        _pullRequests = pullRequests;
-        _projects = projects;
-        _otherRules = otherRules;
+        _starter = starter;
+        _results = results;
         _caller = caller;
         _unit = unit;
-        _ids = ids;
         _time = time;
     }
 
     /// <summary>
     /// Another round (R2): a manual run of the current head of an open pull request of an enabled target, decided by the chain of start rules (R3) in one transaction with the superseding of
-    /// older heads (R5, ERD section 4). A refusal is answered with a stable code and changes nothing.
+    /// older heads (R5, ERD section 4). A refusal is answered with a stable code and changes nothing; a run started by another request at the same moment is refused as a run in progress (R4).
     /// </summary>
     public async Task<ReviewRun> RequestAsync(Guid pullRequestId, CancellationToken cancellationToken)
     {
         var person = (_caller.Current ?? throw EolentException.Unauthenticated()).Id;
-        var pullRequest = await _pullRequests.GetAsync(pullRequestId, cancellationToken).ConfigureAwait(false) ?? throw EolentException.NotFound();
-        var project = await _projects.GetAsync(pullRequest.ProjectId, cancellationToken).ConfigureAwait(false);
-        var target = await _targets.GetByProjectAsync(pullRequest.ProjectId, cancellationToken).ConfigureAwait(false);
-        var runs = await _runs.ForDecisionAsync(pullRequest.Id, pullRequest.HeadCommit, cancellationToken).ConfigureAwait(false);
-
-        var context = new ReviewStartContext(
-            new ReviewPullRequest(pullRequest.Id, pullRequest.ProjectId, pullRequest.Number, pullRequest.HeadCommit, IsOpen(pullRequest), pullRequest.IsFromFork, pullRequest.IsDraft),
-            pullRequest.HeadCommit,
-            ReviewTrigger.Manual,
-            ReviewTriggerSource.Ui,
-            TargetState(target, project),
-            [.. runs.Select(RunEventPolicy.Summary)]);
-        var decision = await RunStartPolicy.DecideAsync(context, _otherRules, isRepeat: false, cancellationToken).ConfigureAwait(false);
-        if (decision.Action != StartAction.Start)
+        var start = await _starter.StartAsync(new RunRequest(pullRequestId, null, RunTrigger.Manual, RunTriggerSource.Ui, person), cancellationToken).ConfigureAwait(false);
+        if (start.Decision is null)
         {
-            throw ReviewErrors.Refused(decision.Code!);
+            throw EolentException.NotFound();
         }
 
-        var now = _time.GetUtcNow();
-        RunEventPolicy.SupersedeOlderHeads(runs, pullRequest.HeadCommit, now);
-        var run = ReviewRun.New(_ids.NewId(), pullRequest.ProjectId, pullRequest.Id, pullRequest.Number, pullRequest.HeadCommit, pullRequest.TargetBranch, pullRequest.IsFromFork,
-            RunTrigger.Manual, RunTriggerSource.Ui, person, target!.Model, skippedFor: null, now);
-        _runs.Add(run);
+        if (start.Run is null)
+        {
+            throw ReviewErrors.Refused(start.Decision.Code!);
+        }
+
         try
         {
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (UniqueViolationException e) when (e.ConstraintName == RunIndexes.InProgress)
         {
-            // R4: another decision started a run of this pull request at the same moment; the index kept the second one out.
             throw ReviewErrors.Refused(ReasonCodes.RunInProgress);
         }
 
-        return run;
+        return start.Run;
     }
 
     /// <summary>Cancels a run that is waiting, queued or running (R7): at once, or through its worker while it runs.</summary>
@@ -106,7 +82,11 @@ public sealed class ReviewRunService
         }
 
         run.Cancel(ReasonCodes.CancelledByPerson, _time.GetUtcNow());
-        run.UpdatedAt = _time.GetUtcNow();
+        if (run.IsTerminal)
+        {
+            await _results.RecordAsync(run, default, cancellationToken).ConfigureAwait(false);
+        }
+
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
         return run;
     }

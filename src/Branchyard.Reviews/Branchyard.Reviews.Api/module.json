@@ -220,6 +220,64 @@
       "entity": "ReviewTarget"
     }
   ],
+  "events": [
+    {
+      "name": "reviews.target.created",
+      "direction": "publishes",
+      "entity": "ReviewTarget",
+      "description": "A project became a review target. Carries the target's and the project's ids."
+    },
+    {
+      "name": "reviews.target.updated",
+      "direction": "publishes",
+      "entity": "ReviewTarget",
+      "description": "A target's options changed. Carries the target's and the project's ids."
+    },
+    {
+      "name": "reviews.target.disabled",
+      "direction": "publishes",
+      "entity": "ReviewTarget",
+      "description": "A target was disabled: it starts no run. Carries the target's and the project's ids."
+    },
+    {
+      "name": "reviews.target.enabled",
+      "direction": "publishes",
+      "entity": "ReviewTarget",
+      "description": "A target was enabled again. Carries the target's and the project's ids."
+    },
+    {
+      "name": "reviews.run.completed",
+      "direction": "publishes",
+      "entity": "ReviewRun",
+      "description": "A run reached a terminal state (completed, skipped, failed, superseded or cancelled). Carries ids, the head commit, the state, the reason code and the counts per severity, never a finding's text."
+    },
+    {
+      "name": "reviews.outcome.changed",
+      "direction": "publishes",
+      "entity": "ReviewOutcome",
+      "description": "The outcome of a head changed. Carries the pull request's id, the head commit, the outcome and the counts per severity."
+    },
+    {
+      "name": "sources.pull-request.created",
+      "direction": "subscribes",
+      "description": "A new pull request: an enabled target with automatic reviews asks for a run of its head (R1)."
+    },
+    {
+      "name": "sources.pull-request.updated",
+      "direction": "subscribes",
+      "description": "A new head supersedes older runs and asks for a run (R1, R5); a draft that became ready asks again (R3 rule 5)."
+    },
+    {
+      "name": "sources.pull-request.closed",
+      "direction": "subscribes",
+      "description": "The pull request's runs in progress are cancelled or told to stop (R6)."
+    },
+    {
+      "name": "reviews.run.completed",
+      "direction": "subscribes",
+      "description": "The module's own handler calls the result sinks of other add-ons with the run as stored (E2)."
+    }
+  ],
   "localization": {
     "defaultCulture": "en",
     "resources": [
