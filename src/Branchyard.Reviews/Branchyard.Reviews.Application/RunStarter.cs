@@ -79,6 +79,7 @@ public sealed class RunStarter
             return new RunStart(null, null);
         }
 
+        // A repeat names the failed run's head; rule 2 (PullRequestOpenAtThisHead) refuses it when the pull request has moved on, and a refused repeat is dropped (X2).
         var head = request.HeadCommit ?? pullRequest.HeadCommit;
         var project = await _projects.GetAsync(pullRequest.ProjectId, cancellationToken).ConfigureAwait(false);
         var target = await _targets.GetByProjectAsync(pullRequest.ProjectId, cancellationToken).ConfigureAwait(false);

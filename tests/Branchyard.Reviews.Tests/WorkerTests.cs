@@ -259,6 +259,28 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task X2_no_repeat_of_a_head_that_is_no_longer_the_pull_requests_head()
+    {
+        await using var setup = await SetupAsync(nameof(X2_no_repeat_of_a_head_that_is_no_longer_the_pull_requests_head));
+        var pullRequest = setup.PullRequest("aaa111");
+        await setup.CreatedAsync(pullRequest);
+        Assert.Equal(TurnOutcome.Failed, await setup.Worker(new FailingReviewer(ReasonCodes.RateLimited)).RunOnceAsync(CancellationToken.None));
+
+        // The pull request moves on, and the run of its new head finishes before the reaper's pass.
+        var moved = pullRequest with { HeadCommit = "bbb222" };
+        setup.Host.PullRequests.Set(moved);
+        await setup.Host.DeliverAsync(PullRequestEvents.Updated, new PullRequestEventData(moved.Id, moved.ProjectId, moved.Number, "bbb222", false), moved.Id.ToString());
+        Assert.Equal(TurnOutcome.Completed, await setup.Worker().RunOnceAsync(CancellationToken.None));
+
+        await setup.Host.InTenantAsync(sp => sp.GetRequiredService<Reaper>().RunAsync(CancellationToken.None));
+        var runs = await setup.Host.RunsAsync(pullRequest.Id);
+        Assert.Equal(2, runs.Count);
+        Assert.Equal((RunStatus.Failed, ReasonCodes.RateLimited), Pair(runs[0]));
+        Assert.True(runs[0].RepeatDecided);
+        Assert.Equal(("bbb222", RunStatus.Completed), (runs[1].HeadCommit, runs[1].Status));
+    }
+
+    [Fact]
     public async Task X4_X7_the_endpoint_takes_only_the_worker_process_and_only_for_its_own_running_run()
     {
         await using var setup = await SetupAsync(nameof(X4_X7_the_endpoint_takes_only_the_worker_process_and_only_for_its_own_running_run));
