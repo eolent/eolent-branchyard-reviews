@@ -6,5 +6,6 @@ Built on [Eolent](https://github.com/eolent/eolent) (.NET API and React web), li
 
 - [PRD: Reviews](docs/prd/reviews.md): what the module must do
 - [ERD: Reviews](docs/erd/reviews.md): its tables and how they stay consistent
+- [Plan: the first build](docs/plans/first-build.md): the steps, each a pull request
 
 Licence: Apache-2.0.
