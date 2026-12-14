@@ -12,7 +12,8 @@ var builder = Host.CreateApplicationBuilder(args);
 string Required(string name) => builder.Configuration[name] is { Length: > 0 } value ? value : throw new InvalidOperationException($"Set {name}.");
 
 var database = Required("REVIEWS_WORKER_DATABASE");
-var api = new Uri(Required("REVIEWS_WORKER_API"), UriKind.Absolute);
+// The relative report addresses resolve under the base only when it ends with a slash (RFC 3986), so an API under a path prefix keeps it.
+var api = new Uri(Required("REVIEWS_WORKER_API").TrimEnd('/') + "/", UriKind.Absolute);
 var key = Required("REVIEWS_WORKER_KEY");
 if (key.Length < ApiClient.MinimumKeyLength)
 {

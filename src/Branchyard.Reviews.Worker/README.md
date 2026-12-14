@@ -16,7 +16,7 @@ In the database it only claims and renews. It references no project of the modul
 | Variable | What |
 |---|---|
 | `REVIEWS_WORKER_DATABASE` | The connection string of the application's PostgreSQL database. |
-| `REVIEWS_WORKER_API` | The API's internal address, for example `http://host:8080/`. Do not route `/internal` through the public proxy. |
+| `REVIEWS_WORKER_API` | The API's internal address, for example `http://host:8080/` (a missing trailing slash is added, so a path prefix is kept). Do not route `/internal` through the public proxy. |
 | `REVIEWS_WORKER_KEY` | The worker process's credential, at least 32 characters. The API must have the same value as `Reviews:Worker:Key` (environment `Reviews__Worker__Key`). Without it the API answers 404 on `/internal/reviews`. |
 | `REVIEWS_WORKER_FAKE_REVIEWER` | Must be `true`: this build has only the fake reviewer, which writes one made-up finding on every head, so the process refuses to start unless a deployment opts in (tests and demos). |
 
