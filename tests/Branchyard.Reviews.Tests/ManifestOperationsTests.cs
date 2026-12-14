@@ -40,6 +40,7 @@ public sealed class ManifestOperationsTests
             var bare = WebApplication.CreateBuilder();
             bare.Services.AddEolent(static _ => { });
             new ReviewsModule().ConfigureServices(bare.Services);
+            new FakeSourcesModule(new FakeProjectLookup(), new FakePullRequestLookup()).ConfigureServices(bare.Services);
             Services(bare.Services);
             using var unloaded = bare.Build();
             unloaded.MapEolentReviews();
@@ -51,7 +52,7 @@ public sealed class ManifestOperationsTests
         }
 
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddEolent(b => b.AddModule(new ReviewsModule()));
+        builder.Services.AddEolent(b => b.AddModule(new FakeSourcesModule(new FakeProjectLookup(), new FakePullRequestLookup())).AddModule(new ReviewsModule()));
         Services(builder.Services);
         using var app = builder.Build();
         app.MapEolentReviews();
@@ -62,10 +63,13 @@ public sealed class ManifestOperationsTests
         var problems = ManifestOperations.Check(operations, app.Services.GetRequiredService<IModuleCatalog>());
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
 
-        // The operations of the first entity are pinned by name, so that renaming or removing one is a decision made in this test; an entity added later (`eolent entity add`) declares more, which is why
-        // the list is not compared for equality (the check above already compares the manifest with the declarations).
+        // The operations are pinned by name, so that renaming or removing one is a decision made in this test (the check above already compares the manifest with the declarations).
         var ids = operations.Select(static o => o.OperationId).ToHashSet(StringComparer.Ordinal);
-        var pinned = new[] { "reviewsReviewTargetsCreate", "reviewsReviewTargetsGet", "reviewsReviewTargetsList", "reviewsReviewTargetsUpdate" };
+        var pinned = new[]
+        {
+            "reviewsTargetsList", "reviewsTargetsCreate", "reviewsTargetsGet", "reviewsTargetsUpdate", "reviewsRunsList", "reviewsRunsRequest", "reviewsRunsGet", "reviewsRunsCancel",
+            "reviewsFindingsList", "reviewsFindingsResolve",
+        };
         foreach (var id in pinned)
         {
             Assert.Contains(id, ids);

@@ -571,6 +571,7 @@
         "dependencies": {
           "Branchyard.Reviews.Contracts": "[1.0.0, )",
           "Branchyard.Reviews.Domain": "[1.0.0, )",
+          "Branchyard.Sources.Contracts": "[0.1.0-alpha.3, )",
           "Eolent.Kernel": "[0.2.0-alpha.8, )",
           "Eolent.Kernel.Validation": "[0.2.0-alpha.8, )"
         }

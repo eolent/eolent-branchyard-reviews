@@ -51,7 +51,7 @@ public sealed class ReviewsApiHost : IAsyncDisposable
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
-        builder.Services.AddEolent(modules => modules.AddModule(new ReviewsModule()));
+        builder.Services.AddEolent(modules => modules.AddModule(new FakeSourcesModule(Projects, PullRequests)).AddModule(new ReviewsModule()));
         builder.Services.AddEolentTenancy();
         builder.Services.AddSingleton<ITenantDirectory, Tenants>();
         builder.Services.AddEolentAuthorization();
@@ -77,6 +77,10 @@ public sealed class ReviewsApiHost : IAsyncDisposable
         _app.MapEolentReviews();
         _app.StartAsync().GetAwaiter().GetResult();
     }
+
+    public FakeProjectLookup Projects { get; } = new();
+
+    public FakePullRequestLookup PullRequests { get; } = new();
 
     public IServiceProvider Services => _app.Services;
 

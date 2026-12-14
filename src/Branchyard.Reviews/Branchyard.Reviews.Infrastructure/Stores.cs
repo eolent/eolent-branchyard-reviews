@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Branchyard.Reviews.Application;
+using Branchyard.Reviews.Domain;
+using Eolent.Kernel.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Branchyard.Reviews.Infrastructure;
+
+/// <summary>The targets in the application's context (its tenant filter applies).</summary>
+public sealed class EfReviewTargetStore(EolentDbContext context) : IReviewTargetStore
+{
+    /// <inheritdoc />
+    public Task<ReviewTarget?> GetAsync(Guid id, CancellationToken cancellationToken) => context.Set<ReviewTarget>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<ReviewTarget?> GetByProjectAsync(Guid projectId, CancellationToken cancellationToken)
+        => context.Set<ReviewTarget>().SingleOrDefaultAsync(e => e.ProjectId == projectId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Page<ReviewTarget>> ListAsync(int limit, PagePosition? after, CancellationToken cancellationToken)
+    {
+        IQueryable<ReviewTarget> items = context.Set<ReviewTarget>().AsNoTracking();
+        if (after is not null)
+        {
+            var (at, id) = (after.CreatedAt, after.Id);
+            items = items.Where(e => e.CreatedAt < at || (e.CreatedAt == at && e.Id.CompareTo(id) < 0));
+        }
+
+        var rows = await items.OrderByDescending(static e => e.CreatedAt).ThenByDescending(static e => e.Id).Take(limit + 1).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new Page<ReviewTarget>([.. rows.Take(limit)], rows.Count > limit);
+    }
+
+    /// <inheritdoc />
+    public void Add(ReviewTarget target) => context.Set<ReviewTarget>().Add(target);
+}
+
+/// <summary>The runs in the application's context.</summary>
+public sealed class EfReviewRunStore(EolentDbContext context) : IReviewRunStore
+{
+    private static readonly RunStatus[] InProgress = [RunStatus.WaitingForChecks, RunStatus.Queued, RunStatus.Running];
+
+    /// <inheritdoc />
+    public Task<ReviewRun?> GetAsync(Guid id, CancellationToken cancellationToken) => context.Set<ReviewRun>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> ForDecisionAsync(Guid pullRequestId, string headCommit, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>()
+            .Where(e => e.PullRequestId == pullRequestId && (e.HeadCommit == headCommit || InProgress.Contains(e.Status)))
+            .OrderBy(static e => e.CreatedAt)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> ListForPullRequestAsync(Guid pullRequestId, int limit, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>().AsNoTracking()
+            .Where(e => e.PullRequestId == pullRequestId)
+            .OrderByDescending(static e => e.CreatedAt).ThenByDescending(static e => e.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public void Add(ReviewRun run) => context.Set<ReviewRun>().Add(run);
+}
+
+/// <summary>The findings in the application's context.</summary>
+public sealed class EfFindingStore(EolentDbContext context) : IFindingStore
+{
+    /// <inheritdoc />
+    public Task<Finding?> GetAsync(Guid id, CancellationToken cancellationToken) => context.Set<Finding>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Finding>> ListForRunAsync(Guid runId, bool unresolvedOnly, Severity? severity, CancellationToken cancellationToken)
+    {
+        var items = context.Set<Finding>().AsNoTracking().Where(e => e.RunId == runId);
+        if (unresolvedOnly)
+        {
+            items = items.Where(static e => !e.IsResolved);
+        }
+
+        if (severity is { } wanted)
+        {
+            items = items.Where(e => e.Severity == wanted);
+        }
+
+        return await items.OrderBy(static e => e.Ordinal).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>The outcomes in the application's context.</summary>
+public sealed class EfReviewOutcomeStore(EolentDbContext context) : IReviewOutcomeStore
+{
+    /// <inheritdoc />
+    public Task<ReviewOutcome?> GetAsync(Guid pullRequestId, string headCommit, CancellationToken cancellationToken)
+        => context.Set<ReviewOutcome>().SingleOrDefaultAsync(e => e.PullRequestId == pullRequestId && e.HeadCommit == headCommit, cancellationToken);
+}

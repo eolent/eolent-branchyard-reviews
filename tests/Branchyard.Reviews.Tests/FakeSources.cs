@@ -35,6 +35,27 @@ public sealed class FakeProjectLookup : IProjectLookup
     }
 }
 
+/// <summary>The pull requests of <c>sources</c>, from a list.</summary>
+public sealed class FakePullRequestLookup : IPullRequestLookup
+{
+    public List<PullRequestInfo> PullRequests { get; } = [];
+
+    public Task<PullRequestInfo?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(PullRequests.SingleOrDefault(p => p.Id == id));
+
+    public Task<IReadOnlyList<PullRequestInfo>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<PullRequestInfo>>([.. PullRequests.Where(p => ids.Contains(p.Id))]);
+
+    public Task<IReadOnlyList<PullRequestInfo>> SearchAsync(Guid? projectId, string? state, string? text, int limit, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<PullRequestInfo>>([.. PullRequests.Where(p => (projectId is null || p.ProjectId == projectId) && (state is null || p.State == state)).Take(limit)]);
+
+    /// <summary>Replaces a pull request with a changed copy (a new head, closed, a draft).</summary>
+    public void Set(PullRequestInfo pullRequest)
+    {
+        PullRequests.RemoveAll(p => p.Id == pullRequest.Id);
+        PullRequests.Add(pullRequest);
+    }
+}
+
 /// <summary>The fake answers like the contract says, so the module's later tests can lean on it.</summary>
 public sealed class FakeSourcesTests
 {

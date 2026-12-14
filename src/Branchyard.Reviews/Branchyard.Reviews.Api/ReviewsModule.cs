@@ -1,6 +1,5 @@
 using System;
 using Branchyard.Reviews.Application;
-using Branchyard.Reviews.Contracts;
 using Branchyard.Reviews.Infrastructure;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Modules;
@@ -19,11 +18,14 @@ public sealed class ReviewsModule : EolentModule
     public override void ConfigureServices(IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IModuleModel, ReviewTargetModel>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IModuleModel, ReviewsModel>());
         services.TryAddScoped<IReviewTargetStore, EfReviewTargetStore>();
+        services.TryAddScoped<IReviewRunStore, EfReviewRunStore>();
+        services.TryAddScoped<IFindingStore, EfFindingStore>();
+        services.TryAddScoped<IReviewOutcomeStore, EfReviewOutcomeStore>();
         services.TryAddScoped<ReviewTargetService>();
-
-        // Other modules use this one only through its Contracts project (ADR 0009).
-        services.TryAddScoped<IReviewTargetLookup>(static provider => provider.GetRequiredService<ReviewTargetService>());
+        services.TryAddScoped<ReviewRunService>();
+        services.TryAddScoped<FindingService>();
+        // The sources module (or a fake of it in tests) registers IProjectLookup and IPullRequestLookup; other add-ons register their IReviewStartRule.
     }
 }
