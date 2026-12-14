@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Reviews</RootNamespace>
+    <Description>The Eolent Reviews module: install this package and add ReviewsModule.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Reviews.Api\Branchyard.Reviews.Api.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Application\Branchyard.Reviews.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Contracts\Branchyard.Reviews.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Domain\Branchyard.Reviews.Domain.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Infrastructure\Branchyard.Reviews.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

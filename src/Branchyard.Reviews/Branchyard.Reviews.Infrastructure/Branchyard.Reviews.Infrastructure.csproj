@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Reviews.Infrastructure</RootNamespace>
+    <Description>The Reviews module's store over EF Core: its tables.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel.Data" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <ProjectReference Include="..\Branchyard.Reviews.Application\Branchyard.Reviews.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Contracts\Branchyard.Reviews.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Domain\Branchyard.Reviews.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

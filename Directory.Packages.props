@@ -1,0 +1,44 @@
+<Project>
+
+  <!-- Central package management: every version is set here and nowhere else. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <!-- The Eolent version Branchyard builds against: the module runs in Branchyard's host, so the two move together. -->
+    <EolentVersion>0.2.0-alpha.8</EolentVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Eolent.Architecture" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel.AspNetCore" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Data" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Data.PostgreSql" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Testing" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Testing.Data.PostgreSql" Version="$(EolentVersion)" />
+    <PackageVersion Include="Eolent.Kernel.Validation" Version="$(EolentVersion)" />
+  </ItemGroup>
+
+  <!-- What the module uses of Branchyard: the Contracts of the sources module, published on nuget.org (never Branchyard's source). -->
+  <ItemGroup>
+    <PackageVersion Include="Branchyard.Sources.Contracts" Version="0.1.0-alpha.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <!-- Transitive pins, as in Branchyard: held at a supported version instead of the old floor a dependency asks for. -->
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+  </ItemGroup>
+
+</Project>

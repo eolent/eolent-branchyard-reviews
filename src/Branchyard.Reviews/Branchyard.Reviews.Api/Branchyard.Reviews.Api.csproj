@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Reviews.Api</RootNamespace>
+    <Description>The Reviews module: its manifest, its registration and its operations.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel.AspNetCore" />
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="module.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Reviews.Application\Branchyard.Reviews.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Contracts\Branchyard.Reviews.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Infrastructure\Branchyard.Reviews.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

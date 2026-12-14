@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Branchyard.Reviews/">
+    <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Api/Branchyard.Reviews.Api.csproj" />
+    <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Application/Branchyard.Reviews.Application.csproj" />
+    <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Contracts/Branchyard.Reviews.Contracts.csproj" />
+    <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Domain/Branchyard.Reviews.Domain.csproj" />
+    <Project Path="src/Branchyard.Reviews/Branchyard.Reviews.Infrastructure/Branchyard.Reviews.Infrastructure.csproj" />
+    <Project Path="src/Branchyard.Reviews/Branchyard.Reviews/Branchyard.Reviews.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Branchyard.Architecture.Tests/Branchyard.Architecture.Tests.csproj" />
+    <Project Path="tests/Branchyard.Reviews.Tests/Branchyard.Reviews.Tests.csproj" />
+  </Folder>
+</Solution>

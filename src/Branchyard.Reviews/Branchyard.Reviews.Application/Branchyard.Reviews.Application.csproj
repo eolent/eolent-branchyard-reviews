@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Branchyard.Reviews.Application</RootNamespace>
+    <Description>Use cases of the Reviews module.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Eolent.Kernel" />
+    <PackageReference Include="Eolent.Kernel.Validation" />
+    <PackageReference Include="Eolent.Architecture" PrivateAssets="all" ExcludeAssets="compile;runtime" />
+    <ProjectReference Include="..\Branchyard.Reviews.Contracts\Branchyard.Reviews.Contracts.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Domain\Branchyard.Reviews.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
