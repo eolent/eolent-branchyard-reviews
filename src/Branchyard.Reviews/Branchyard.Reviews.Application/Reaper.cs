@@ -39,7 +39,7 @@ public sealed partial class Reaper
         _logger = logger;
     }
 
-    /// <summary>One pass in the current tenant; returns how many runs it ended and how many repeats it decided.</summary>
+    /// <summary>One pass in the current tenant; returns how many runs it ended and how many repeats it decided. A run that fails is logged and left to the next pass; the others go on.</summary>
     public async Task<(int Ended, int Repeats)> RunAsync(CancellationToken cancellationToken)
     {
         var timeout = await _configuration.GetRunTimeoutAsync(cancellationToken).ConfigureAwait(false);
@@ -53,7 +53,16 @@ public sealed partial class Reaper
 
         foreach (var id in stalled)
         {
-            ended += await EndStalledAsync(id, timeout, cancellationToken).ConfigureAwait(false) ? 1 : 0;
+            try
+            {
+                ended += await EndStalledAsync(id, timeout, cancellationToken).ConfigureAwait(false) ? 1 : 0;
+            }
+#pragma warning disable CA1031 // One run's failure (a conflict with the hand-off of the same run, a transient database error) must not stop the pass; the next pass tries it again.
+            catch (Exception e) when (e is not OperationCanceledException)
+#pragma warning restore CA1031
+            {
+                LogRunFailed(e, id);
+            }
         }
 
         IReadOnlyList<Guid> failed;
@@ -62,12 +71,23 @@ public sealed partial class Reaper
             failed = [.. (await scope.ServiceProvider.GetRequiredService<IReviewRunStore>().ToRepeatAsync(BatchSize, cancellationToken).ConfigureAwait(false)).Select(static r => r.Id)];
         }
 
+        var repeats = 0;
         foreach (var id in failed)
         {
-            await RepeatAsync(id, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await RepeatAsync(id, cancellationToken).ConfigureAwait(false);
+                repeats++;
+            }
+#pragma warning disable CA1031 // As above: the repeat stays undecided and the next pass decides it.
+            catch (Exception e) when (e is not OperationCanceledException)
+#pragma warning restore CA1031
+            {
+                LogRunFailed(e, id);
+            }
         }
 
-        return (ended, failed.Count);
+        return (ended, repeats);
     }
 
     private async Task<bool> EndStalledAsync(Guid runId, TimeSpan timeout, CancellationToken cancellationToken)
@@ -122,6 +142,9 @@ public sealed partial class Reaper
             LogRepeat(failedId, null, "collision");
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The reaper could not handle run {RunId}; the next pass tries it again.")]
+    private partial void LogRunFailed(Exception exception, Guid runId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Repeat of failed run {FailedRunId} decided: run {RepeatRunId}, refusal {Code}.")]
     private partial void LogRepeat(Guid failedRunId, Guid? repeatRunId, string? code);

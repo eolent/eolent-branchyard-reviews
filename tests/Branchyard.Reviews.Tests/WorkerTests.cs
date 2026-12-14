@@ -298,6 +298,33 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task X2_a_run_the_reaper_cannot_handle_does_not_stop_the_pass()
+    {
+        var poisoned = new PoisonedRuns();
+        await using var setup = await SetupAsync(nameof(X2_a_run_the_reaper_cannot_handle_does_not_stop_the_pass), s =>
+            s.AddScoped(sp => PoisonedRuns.Wrap(ActivatorUtilities.CreateInstance<Branchyard.Reviews.Infrastructure.EfReviewRunStore>(sp), poisoned)));
+        var first = setup.PullRequest();
+        var second = setup.PullRequest();
+        await setup.CreatedAsync(first);
+        await setup.CreatedAsync(second);
+        var claims = new RunClaims(setup.Database, TimeProvider.System);
+        var a = await claims.ClaimAsync("lost-worker", CancellationToken.None);
+        var b = await claims.ClaimAsync("lost-worker", CancellationToken.None);
+        await using (var age = setup.Database.CreateCommand("update reviews_runs set \"HeartbeatAt\" = now() - interval '1 hour' where \"Status\" = 'running'"))
+        {
+            await age.ExecuteNonQueryAsync();
+        }
+
+        poisoned.Id = a!.Id;
+        var pass = await setup.Host.InTenantAsync(sp => sp.GetRequiredService<Reaper>().RunAsync(CancellationToken.None));
+        Assert.Equal((1, 1), pass);
+        var all = (await setup.Host.RunsAsync(first.Id)).Concat(await setup.Host.RunsAsync(second.Id)).ToList();
+        Assert.Equal(RunStatus.Running, all.Single(r => r.Id == a.Id).Status);
+        Assert.Equal((RunStatus.Failed, ReasonCodes.Stalled), Pair(all.Single(r => r.Id == b!.Id)));
+        Assert.Single(all, r => r.RepeatOfRunId == b!.Id);
+    }
+
+    [Fact]
     public async Task X4_X7_the_endpoint_takes_only_the_worker_process_and_only_for_its_own_running_run()
     {
         await using var setup = await SetupAsync(nameof(X4_X7_the_endpoint_takes_only_the_worker_process_and_only_for_its_own_running_run));
@@ -367,5 +394,42 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
         public Task<TimeSpan> GetRunTimeoutAsync(CancellationToken cancellationToken) => Task.FromResult(timeout);
 
         public Task<int> GetMaxFindingsAsync(CancellationToken cancellationToken) => Task.FromResult(maxFindings);
+    }
+
+    /// <summary>A store whose <c>GetAsync</c> of one run fails, as a conflict or a dropped connection would.</summary>
+    public class PoisonedRuns : System.Reflection.DispatchProxy
+    {
+        private IReviewRunStore _inner = null!;
+        private PoisonedRuns _state = null!;
+
+        public Guid Id { get; set; }
+
+        public static IReviewRunStore Wrap(IReviewRunStore inner, PoisonedRuns state)
+        {
+            var proxy = Create<IReviewRunStore, PoisonedRuns>();
+            var self = (PoisonedRuns)(object)proxy;
+            self._inner = inner;
+            self._state = state;
+            return proxy;
+        }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            ArgumentNullException.ThrowIfNull(targetMethod);
+            if (targetMethod.Name == nameof(IReviewRunStore.GetAsync) && args is [Guid id, ..] && id == _state.Id)
+            {
+                throw new InvalidOperationException("The test store fails on this run.");
+            }
+
+            try
+            {
+                return targetMethod.Invoke(_inner, args);
+            }
+            catch (System.Reflection.TargetInvocationException e) when (e.InnerException is not null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(e.InnerException);
+                throw;
+            }
+        }
     }
 }
