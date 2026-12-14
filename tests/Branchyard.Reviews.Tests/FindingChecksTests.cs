@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.Json;
 using Branchyard.Reviews.Application;
 
 namespace Branchyard.Reviews.Tests;
@@ -51,5 +52,47 @@ public sealed class FindingChecksTests
         var result = FindingChecks.Check(null, 50);
         Assert.Empty(result.Kept);
         Assert.Equal(0, result.Dropped);
+    }
+
+    private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
+
+    [Fact]
+    public void X6_a_finding_with_a_field_of_the_wrong_type_is_dropped_and_the_others_are_kept()
+    {
+        var answer = RunHandoff.Read(Json("""
+            {"summary": "s", "findings": [
+              {"file": "a.cs", "startLine": "3", "endLine": "4", "severity": "warning", "confidence": "0.8", "title": "t", "comment": "c"},
+              {"file": "b.cs", "severity": "info", "confidence": "high", "title": "t", "comment": "c"},
+              "not a finding",
+              {"file": "c.cs", "startLine": 1, "severity": "critical", "title": "t", "comment": "c"}
+            ]}
+            """));
+
+        Assert.NotNull(answer);
+        Assert.Equal(4, answer.Findings!.Count);
+        var result = FindingChecks.Check(answer.Findings, 50);
+        Assert.Equal(["c.cs", "a.cs"], result.Kept.Select(static f => f.File));
+        Assert.Equal((3, 4, 0.8m), (result.Kept[1].StartLine, result.Kept[1].EndLine, result.Kept[1].Confidence));
+        Assert.Equal(2, result.Dropped);
+    }
+
+    [Theory]
+    [InlineData("[1, 2]")]
+    [InlineData("\"text\"")]
+    [InlineData("""{"summary": 3, "findings": []}""")]
+    [InlineData("""{"summary": "s", "findings": {"file": "a.cs"}}""")]
+    public void X6_an_answer_that_is_not_an_object_with_a_list_of_findings_cannot_be_read(string json)
+    {
+        Assert.Null(RunHandoff.Read(Json(json)));
+    }
+
+    [Theory]
+    [InlineData("""{"summary": "s"}""")]
+    [InlineData("""{"summary": null, "findings": null}""")]
+    public void X6_an_answer_without_findings_is_one_with_none(string json)
+    {
+        var answer = RunHandoff.Read(Json(json));
+        Assert.NotNull(answer);
+        Assert.Empty(answer.Findings!);
     }
 }

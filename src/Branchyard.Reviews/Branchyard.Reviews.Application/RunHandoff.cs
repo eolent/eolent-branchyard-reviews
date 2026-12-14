@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Branchyard.Reviews.Domain;
@@ -16,7 +17,8 @@ public sealed record ReviewerFinding(string? File, int? StartLine, int? EndLine,
     string? Evidence, string? Verification, string? SuggestedFix);
 
 /// <summary>The reviewer's answer: a summary and the findings.</summary>
-public sealed record ReviewerAnswer(string? Summary, IReadOnlyList<ReviewerFinding>? Findings);
+/// <remarks>A finding that could not be read (a field of the wrong type, not an object) is null in <see cref="Findings"/>; the checks of X6 drop and count it.</remarks>
+public sealed record ReviewerAnswer(string? Summary, IReadOnlyList<ReviewerFinding?>? Findings);
 
 /// <summary>What the reviewer used (X8).</summary>
 public sealed record ReviewerUsage(string? Model, int? InputTokens, int? OutputTokens, decimal? CostUsd);
@@ -35,11 +37,11 @@ public static class FindingChecks
     public static readonly (int File, int Title, int Comment, int Evidence, int Verification, int SuggestedFix, int Code) Limits = (500, 300, 4000, 4000, 2000, 8000, 50);
 
     /// <summary>Checks the findings of an answer.</summary>
-    public static CheckedFindings Check(IReadOnlyList<ReviewerFinding>? findings, int max)
+    public static CheckedFindings Check(IReadOnlyList<ReviewerFinding?>? findings, int max)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(max, 1);
         var all = findings ?? [];
-        var valid = all.Where(IsValid).ToList();
+        var valid = all.Where(IsValid).Select(static f => f!).ToList();
         var ordered = valid
             .OrderBy(static f => (int)ParseSeverity(f.Severity)!.Value)
             .ThenBy(static f => f.File, StringComparer.Ordinal)
@@ -230,16 +232,62 @@ public sealed class RunHandoff
         }
     }
 
-    private static ReviewerAnswer? Read(JsonElement answer)
+    // Numbers written as text ("12", "0.8") are read as numbers; anything else of the wrong type makes that one finding unreadable.
+    private static readonly JsonSerializerOptions Lenient = new(JsonSerializerOptions.Web) { NumberHandling = JsonNumberHandling.AllowReadingFromString };
+
+    /// <summary>
+    /// Reads the answer one finding at a time (X6): a finding with a field of the wrong type is dropped and counted, and the others are kept. The answer as a whole is unreadable only when it is
+    /// not an object, its summary is not text, or its findings are not a list.
+    /// </summary>
+    public static ReviewerAnswer? Read(JsonElement answer)
     {
         if (answer.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
+        string? summary = null;
+        if (answer.TryGetProperty("summary", out var summaryElement))
+        {
+            if (summaryElement.ValueKind == JsonValueKind.String)
+            {
+                summary = summaryElement.GetString();
+            }
+            else if (summaryElement.ValueKind != JsonValueKind.Null)
+            {
+                return null;
+            }
+        }
+
+        if (!answer.TryGetProperty("findings", out var findingsElement) || findingsElement.ValueKind == JsonValueKind.Null)
+        {
+            return new ReviewerAnswer(summary, []);
+        }
+
+        if (findingsElement.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var findings = new List<ReviewerFinding?>();
+        foreach (var element in findingsElement.EnumerateArray())
+        {
+            findings.Add(ReadFinding(element));
+        }
+
+        return new ReviewerAnswer(summary, findings);
+    }
+
+    private static ReviewerFinding? ReadFinding(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
         try
         {
-            return answer.Deserialize<ReviewerAnswer>(JsonSerializerOptions.Web);
+            return element.Deserialize<ReviewerFinding>(Lenient);
         }
         catch (JsonException)
         {
