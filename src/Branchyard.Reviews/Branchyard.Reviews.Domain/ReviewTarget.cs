@@ -6,7 +6,7 @@ using Eolent.Kernel.Tenants;
 namespace Branchyard.Reviews.Domain;
 
 /// <summary>
-/// The first entity of the module (a placeholder: rename it, add its properties and write its rules). It is tenant-scoped, so the data layer isolates its rows by tenant, and versioned, so a change made against a stale copy fails.
+/// A project of <c>sources</c> that is reviewed (T1); still the template's shape, which the data and API step of the plan replaces with the ERD's columns. It is tenant-scoped, so the data layer isolates its rows by tenant, and versioned, so a change made against a stale copy fails.
 /// </summary>
 public sealed class ReviewTarget : ITenantScoped, IVersioned
 {

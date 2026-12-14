@@ -82,7 +82,7 @@ public sealed class PostgreSqlTests(PostgreSqlFixture fixture)
         var now = new DateTimeOffset(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
         using (AmbientTenantContext.Use(TenantA))
         {
-            var ids = Enumerable.Range(0, 7).Select(static _ => Guid.NewGuid()).ToList();
+            var ids = Enumerable.Range(0, 7).Select(static _ => Guid.CreateVersion7()).ToList();
             await using (var context = new DataContext(builder.Options, [new ReviewTargetModel()]))
             {
                 context.AddRange(ids.Select(id => new ReviewTarget { Id = id, Name = "t", CreatedAt = now, UpdatedAt = now }));
