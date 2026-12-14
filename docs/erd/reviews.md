@@ -57,34 +57,39 @@ A target is never deleted while a run names its project (T4); the module refuses
 | `pullRequestNumber` | int | no | Snapshot, for the screens and the copy text when `sources` is slow |
 | `headCommit` | text(64) | no | The commit reviewed |
 | `targetBranch` | text(255) | yes | Snapshot when `sources` offers it (PRD N1) |
-| `baseCommit` | text(64) | yes | The target branch's head the change was computed against, written by the worker (X3) |
+| `baseCommit` | text(64) | yes | The target branch's head the change was computed against, sent by the worker with its result (X3, X7) |
 | `isFromFork` | bool | no | Snapshot (R3 rule 4) |
 | `trigger` | text | no | `automatic` or `manual` |
 | `triggerSource` | text | no | `event`, `ui` or `extension` |
 | `requestedBy` | uuid | yes | The person's principal id for `ui`; null for `event` and `extension` |
 | `status` | text | no | `waitingForChecks`, `queued`, `running`, `completed`, `skipped`, `failed`, `superseded` or `cancelled` |
-| `reasonCode` | text(100) | yes | Why a run was `skipped`, `failed`, `superseded` or `cancelled`: a stable code (`sameHead`, `fromFork`, `draft`, `checksFailed`, `targetDisabled`, `pullRequestClosed`, `stalled`, `endpointUnreachable`, `rateLimited`, `newerHead`, `cancelledByPerson`, or a code of another add-on's start rule, which is prefixed by the add-on's module name) |
+| `reasonCode` | text(100) | yes | Why a run was `skipped`, `failed`, `superseded` or `cancelled`: a stable code. Skipped: `fromFork`, `draft`, `checksFailed`, `targetDisabled`, or a code of another add-on's start rule, prefixed by the add-on's module name. Failed, **may pass** (repeated once, X2): `stalled`, `endpointUnreachable`, `rateLimited`. Failed, **final**: `credentialUnavailable` (the API could not hand a clone credential), `cloneFailed` (the clone or the target branch could not be fetched), `invalidAnswer` (the reviewer's answer could not be read), `reviewerError` (any other error of the reviewer). Superseded: `newerHead`. Cancelled: `pullRequestClosed`, `cancelledByPerson` |
 | `attempt` | int | no | 1 for a new run; 2 for the one repeat of X2 |
 | `repeatOfRunId` | uuid | yes | The failed run this one repeats (X2). Foreign key to ReviewRun |
+| `repeatDecided` | bool | no | Set by the reaper once it has asked for this failed run's repeat, made or refused (X2) |
 | `waitUntil` | timestamp | yes | While `waitingForChecks`: when W1 stops waiting |
 | `queuedAt`, `startedAt`, `finishedAt` | timestamp | yes | |
 | `claimedBy` | text(200) | yes | The worker instance that claimed it (X1) |
 | `heartbeatAt` | timestamp | yes | Renewed by the worker while `running` (X1, X2) |
-| `stopRequested` | bool | no | Set by R5 and R6 while `running`; the worker reads it at its heartbeat |
+| `stopRequested` | bool | no | Set by R5, R6 and R7 while `running`; the worker reads it at its heartbeat |
+| `stopReasonCode` | text(100) | yes | With `stopRequested`: the terminal state and reason the run ends with when it stops (`newerHead` ends it `superseded`; `pullRequestClosed` and `cancelledByPerson` end it `cancelled`) |
 | `model` | text(200) | yes | The model asked (X8) |
 | `inputTokens`, `outputTokens` | int | yes | X8 |
 | `costUsd` | numeric(12,6) | yes | X8, when the endpoint reports it |
 | `summary` | text(4000) | yes | The reviewer's summary of a completed run |
-| `findingsDropped` | int | no | X6, 0 unless the reviewer's answer had findings that failed the checks |
+| `findingsDropped` | int | no | X6, the findings of the answer that failed the checks |
+| `findingsOverLimit` | int | no | X6, the valid findings left out over the limit of 50; more than 0 means the list was cut |
 | `notes` | text(1000) | yes | Things the run wants a person to know, for example that `.reviewbot.yaml` could not be read (X5). Never a secret, never the host's own error text |
 
 Constraints:
 - `trigger`, `triggerSource` and `status` in their sets; `attempt` in (1, 2); `pullRequestNumber` > 0; the counts >= 0.
+- `trigger` and `triggerSource` agree: `event` only with `automatic`, `ui` only with `manual`; `extension` with either.
 - `requestedBy` is not null exactly when `triggerSource` is `ui`.
 - `reasonCode` is not null exactly when `status` is `skipped`, `failed`, `superseded` or `cancelled`.
 - `claimedBy`, `startedAt` and `heartbeatAt` are not null when `status` is `running`.
 - `finishedAt` is not null exactly when the status is terminal.
 - `waitUntil` is not null when `status` is `waitingForChecks`.
+- `stopReasonCode` is not null exactly when `stopRequested` is true.
 - `repeatOfRunId` is not null exactly when `attempt` is 2.
 
 Indexes:
@@ -94,6 +99,7 @@ Indexes:
 - `(tenantId, status, waitUntil)` where `status = 'waitingForChecks'`: the dispatch job (W3).
 - `(tenantId, pullRequestId, headCommit, createdAt)`: the runs of a head (R3 rule 3, F1).
 - unique `(tenantId, repeatOfRunId)` where `repeatOfRunId is not null`: a failed run is repeated at most once (X2).
+- `(tenantId, finishedAt)` where `status = 'failed'` and `attempt = 1` and not `repeatDecided` and `reasonCode` in (`stalled`, `endpointUnreachable`, `rateLimited`): the reaper's runs to repeat (X2).
 
 ### Finding
 
@@ -140,17 +146,17 @@ The precedence of OC2 (completed beats `failed`, `failed` beats `skipped`, `skip
 
 ## 4. Starting a run safely
 
-Asking for a run (R1, R2, an extension's request) runs in **one transaction**:
+Asking for a run (R1, R2, an extension's request, the reaper's repeat of X2) runs in **one transaction**. An event whose head already has a run of any state is ignored before step 1 (R1), and a refusal by the same-head rule is not stored, so a `sameHead` run never exists:
 
 1. Read the pull request and the project through the `sources` Contracts, the target, and the runs of the pull request that are in progress or belong to its head.
 2. Apply the chain of start rules (R3): the module's own rules, then those of other add-ons, in a fixed order. They are pure functions of what step 1 read, which is what the table tests of the PRD exercise.
 3. For a new head: mark the older head's `waitingForChecks` and `queued` runs `superseded` (reason `newerHead`), and set `stopRequested` on its `running` one (R5).
-4. Insert the run: `waitingForChecks` (with `waitUntil`), `queued`, or `skipped` with the refusing rule's code (an automatic run; a refused manual run inserts nothing and answers the error code).
+4. Insert the run: `waitingForChecks` (with `waitUntil`), `queued`, or `skipped` with the refusing rule's code (an automatic run refused by any rule but the same-head rule; a refused manual run or repeat inserts nothing, and a manual one answers the error code).
 5. Write the events through the platform's outbox in the same transaction.
 
-Two requests for the same pull request at the same moment both pass step 2; the **partial unique index** on runs in progress lets only one insert in step 4. The other's transaction fails on that index, and the request is decided again from step 1, where it now sees the winner's run: an automatic request becomes `skipped` (`sameHead`) or supersedes the winner if its head is newer; a manual one is refused (`runInProgress`).
+Two requests for the same pull request at the same moment both pass step 2; the **partial unique index** on runs in progress lets only one insert in step 4. The other's transaction fails on that index, and the request is decided again from step 1, where it now sees the winner's run: an automatic request for the same head is dropped (the same-head rule, not stored) or supersedes the winner if its head is newer; a manual one is refused (`runInProgress`); the reaper's repeat is dropped, because a run of the pull request is in progress already.
 
-A `running` run of an older head cannot be ended in step 3, because its worker is still working; step 3 sets its `stopRequested`, which takes it **out of the partial index** in the same transaction, so the newer head's run can be inserted in step 4. The stopping run stays `running` until its worker sees the flag at its next heartbeat and ends it as `superseded` (or the reaper of X2 does), and its partial result is discarded (R5). A manual request is refused while a run that is not being stopped is in progress (R3 rule 6).
+A `running` run of an older head cannot be ended in step 3, because its worker is still working; step 3 sets its `stopRequested`, which takes it **out of the partial index** in the same transaction, so the newer head's run can be inserted in step 4. The stopping run stays `running` until its worker sees the flag at its next heartbeat and reports the stop to the API, which ends it as `superseded` (its `stopReasonCode`) (or until the reaper finds it stalled and ends it the same way), and its partial result is discarded (R5). A manual request is refused while a run that is not being stopped is in progress (R3 rule 6).
 
 ## 5. The worker's claim and the hand-off
 
@@ -158,9 +164,9 @@ A `running` run of an older head cannot be ended in step 3, because its worker i
 
 **Heartbeat.** Every minute while it works, the worker sets `heartbeatAt` on its run where `status = 'running'` and `claimedBy` is its own id, and reads `stopRequested`. Zero rows updated means the reaper or a person ended the run: the worker stops and discards what it has.
 
-**Hand-off (X7).** The worker ends a run in one transaction: the run's terminal state and counters, its findings, the outcome by the rules of OC2 (read with its `version`, retried on a conflict), and the events `reviews.run.completed` and, when the outcome changed, `reviews.outcome.changed`, in the platform's outbox. The update of the run is conditional on `status = 'running'` and `claimedBy` being the worker, so a run the reaper already failed is not completed late. The API process, not the worker, delivers the outbox's events, and only the API process calls result sinks (E2; PRD open question 4).
+**Hand-off (X7).** The worker sends its result, or its failure with a reason code, to the API's internal endpoint with the run id and its instance id. The **API process** checks the findings (X6) and ends the run in one transaction: the run's terminal state and counters, its findings, the outcome by the rules of OC2 (read with its `version`, retried on a conflict), and the events `reviews.run.completed` and, when the outcome changed, `reviews.outcome.changed`, in the platform's outbox. The update of the run is conditional on `status = 'running'` and `claimedBy` being the sender, so a run the reaper already failed is not completed late and a worker cannot end another's run. The worker writes nothing at the hand-off; only the API process writes results and events and calls result sinks (E2).
 
-**Reaper (X2).** A job sets runs whose `heartbeatAt` is older than the run timeout to `failed` (`stalled`), in the same kind of transaction (with the outcome and the event), and inserts the one repeat of X2 when the head is still current.
+**Reaper (X2).** A job of the API process does two things on each pass. First it sets runs whose `heartbeatAt` is older than the run timeout to `failed` (`stalled`), or, for a run asked to stop, ends it as its `stopReasonCode` says, as its worker would have, each in the same kind of transaction as a hand-off (with the outcome and the event). Then it takes the failed runs that may pass and have no repeat (the partial index above) and asks for each repeat through section 4, with `attempt` 2, `repeatOfRunId` set and the failed run's trigger, trigger source and `requestedBy`: the start rules run, so a disabled target, a closed pull request or a head that is no longer current gets no repeat. This is the **only** path for repeats, whether the worker or the reaper failed the run, so a lost process never loses a repeat. The unique index on `repeatOfRunId` makes a second pass do nothing, and a collision with the partial unique index (a run in progress) drops the repeat. Either way the failed run's `repeatDecided` is set in that transaction, so the reaper asks for each failed run once.
 
 ## 6. Lookups and the contract
 
@@ -176,4 +182,6 @@ The module stores no name or title of `sources` other than the snapshots listed 
 
 ## 7. What the worker's database login needs
 
-The worker uses the application's database: it reads and writes the four tables of this module and inserts into the platform's outbox table, and it reads nothing of `sources` (it asks the API for what it needs, X4). Eolent has one database login per application today, so the worker's login can do more than this; a narrower login for the worker is something to add when the platform supports a second login for a process of the same application.
+The worker needs very little: it claims a `queued` run and renews its heartbeat and reads `stopRequested` on `ReviewRun` (section 5). It writes no finding, no outcome, no terminal state and no event (the API does, at the hand-off), and it reads nothing of `sources` (it asks the API for what it needs, X4).
+
+**Risk while the login is shared.** Eolent has one database login per application today, so the worker's login can do much more than this: a worker taken over through the code it reads (the reviewer reads untrusted text of the repository, and the worker holds a clone credential and the LLM key in memory) could insert rows into this module's tables or a forged `reviews.run.completed` into the platform's outbox, and the API would deliver it to result sinks, which are code that may write to a code host. Until a narrower login exists the module limits this: sinks read the run, outcome and findings stored under the event's run id, never the event's content, and treat findings as untrusted text (PRD E2); the worker process registers no event handler. A forged row in this module's own tables is not stopped by that, which is why the narrower login (claim and heartbeat on `ReviewRun` only) is added as soon as the platform supports a second login for a process of the same application (PRD open question 4).
