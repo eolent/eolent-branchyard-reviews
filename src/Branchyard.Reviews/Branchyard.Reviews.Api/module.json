@@ -3,7 +3,7 @@
   "name": "reviews",
   "version": "0.2.0-alpha.9",
   "displayName": "Reviews",
-  "description": "The Reviews module: say here what it is for.",
+  "description": "Reviews the open pull requests of enabled repositories and shows the concerns in Branchyard; it never writes to the code host.",
   "permissions": [
     {
       "name": "Reviews.ReviewTargets",

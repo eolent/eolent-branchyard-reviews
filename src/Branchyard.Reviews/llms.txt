@@ -1,6 +1,6 @@
 # Branchyard.Reviews
 
-> The Reviews module of Eolent. Replace this line with one sentence about what the module is for.
+> The reviews add-on of Branchyard: it reviews the open pull requests of enabled repositories and shows the concerns in Branchyard, never writing to the code host.
 
 ## Contract
 
@@ -10,4 +10,5 @@
 ## Docs
 
 - [Module guide](AGENTS.md): layout, how to add an entity, an operation, an event, and the rules that are easy to break
-- PRD and ERD: add the links to the hub's `docs/prd/` and `docs/erd/` files here
+- [PRD](../../docs/prd/reviews.md) and [ERD](../../docs/erd/reviews.md): what the module must do and its tables
+- [Start rules](Branchyard.Reviews.Contracts/ReviewStartRule.cs): the extension point other add-ons use to allow or refuse a run
