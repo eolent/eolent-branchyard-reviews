@@ -1,0 +1,198 @@
+# PRD: Reviews
+
+- **Module:** `reviews`, an add-on to [Branchyard](https://github.com/eolent/eolent-branchyard)
+- **Status:** Draft
+- **ERD:** [Reviews](../erd/reviews.md)
+- **Date:** 2026-12-14
+- **Depends on:** Branchyard's `sources` module, through its published Contracts package (`Branchyard.Sources.Contracts`) and its events only (see section 9 for what this module needs from it that it does not offer yet)
+- **Used by:** people in Branchyard's web application; other add-ons through the extension points of section 4.8
+
+## 1. Purpose
+
+A team that follows its open pull requests in Branchyard also wants a first review of each change before a person reads it: an LLM reads the change at its head commit and writes down concerns, each with a file, lines, a severity and a suggested fix. `reviews` runs those reviews for the repositories an administrator enables, keeps every run and its concerns, and shows them in Branchyard: a column in the pull request list, a review page, a button that copies the concerns as plain text (to paste into a coding agent or a reply), and a button that asks for another round.
+
+**This module only reads.** It reads pull requests through `sources`, clones the repository at the reviewed commit and keeps the result in Branchyard's database. It **never writes to the code host**: no comment, no status, no check, no reaction. Writing a review to a code host, limiting how many automatic reviews a pull request gets, and the further filters that make reviews quieter are for other add-ons, which plug in through the extension points of section 4.8 and never reach into this module's tables.
+
+## 2. Users
+
+| Who | What they do |
+|---|---|
+| Administrator | Enables review for a project of `sources` and sets its options; sets the LLM endpoint, its key and the default model |
+| Tester, developer | Read the reviews of a pull request, copy the concerns, mark a concern resolved, ask for another round |
+| Viewer | Reads reviews |
+| The review worker | A process of the same application (same image, another entry point) that claims queued runs, clones and asks the reviewer; acts as the system |
+| The jobs | Move waiting runs on, and fail runs whose worker stopped answering; act as the system |
+| Another add-on | Adds rules that decide whether a run starts, and receives each finished run (4.8) |
+
+## 3. Concepts
+
+- **Review target.** A project of `sources` that is reviewed, with its options. A project that is not a target is never reviewed. Targets are **opt-in**: nothing is reviewed until an administrator enables it.
+- **Review run.** One attempt to review one head commit of one pull request. It has a **trigger** (`automatic`: a new pull request or a new head; `manual`: a person asked) and a **trigger source** (`event`: a `sources` event; `ui`: a person in Branchyard; `extension`: another add-on, for example a mention on the code host that the add-on reads). A run moves through the states of section 5 and ends in exactly one terminal state.
+- **Finding.** One concern of a completed run: a file and lines, a severity (`critical`, `warning`, `info`, `nitpick`), a confidence, a type and a category, a title, the comment, the evidence, what a person should verify, and a suggested fix.
+- **Outcome.** The result shown for one head commit of a pull request: `clean`, `findings`, `skipped`, `failed` or `superseded`, with the number of findings per severity.
+- **Reviewer.** The code that turns a clone, a diff and a prompt into findings, behind one interface. The first build ships a **fake reviewer** that returns recorded findings, so the whole module (policy, worker, screens, extension points) is built and tested before an LLM is involved. The LLM reviewer replaces it without changing anything else in the module.
+- **Start rule.** One check in the chain that decides whether a run may start (4.2). The module has its own rules; other add-ons add theirs.
+- **Result sink.** Code of another add-on that is told about each run that reached a terminal state (4.8).
+
+## 4. Requirements
+
+### 4.1 Targets
+
+- **T1.** An administrator can make a project of `sources` a review target. A project is a target at most once. The project is referenced by its id only (no foreign key to another module) and looked up through the `sources` Contracts; a project that `sources` does not know is refused.
+- **T2.** A target has these options: **enabled** (on when created unless the request says otherwise), **automatic reviews** (on), **review pull requests from forks automatically** (**off**), **wait for checks** (on; see W1), a pattern of **check names to ignore** while waiting, and the **model** (empty: the installation's default model).
+- **T3.** A target can be disabled and enabled again. A disabled target starts no run; its runs, findings and outcomes stay readable. A project that `sources` reports as deactivated is treated as a disabled target until it is active again, and the target's page says why.
+- **T4.** A target is never deleted while it has runs; it is disabled instead.
+
+### 4.2 Starting a run
+
+- **R1.** When `sources` reports a new pull request, or a new head commit of an open one (`sources.pull-request.created` and `sources.pull-request.updated`, which carry the head commit), of a project that is an enabled target with automatic reviews on, the module asks for an **automatic** run of that head. An update that did not move the head (a new title, a changed target branch) starts nothing, because the head already has a run (R3 rule 3).
+- **R2.** A person with the right can ask for a **manual** run of the current head of an open pull request of an enabled target ("another round"), from the pull request list or the review page.
+- **R3.** Whether a run may start is decided by a **chain of start rules**; every rule must allow it, and the first that refuses gives the reason, which is stored on a `skipped` run (automatic) or returned to the person (manual, with a stable error code). The module's own rules, in this order:
+  1. the target is enabled and its project active (T3);
+  2. the pull request is open;
+  3. **same head:** an automatic run is refused when the head already has a run that is not `skipped`, `failed` or `superseded` (a manual run on the same head is allowed: that is what "another round" means);
+  4. **forks:** an automatic run of a pull request from a fork is refused unless the target allows it (T2); a manual run is allowed;
+  5. **drafts:** an automatic run of a draft pull request is refused, when `sources` reports drafts (section 9);
+  6. **one at a time:** a manual run is refused while the pull request has a run that is `waitingForChecks`, `queued` or `running`.
+
+  Other add-ons append their rules (4.8). **Without another add-on there is no limit on automatic reviews**: every new head of an enabled target is reviewed once, and a burst of pushes costs one review, because a newer head supersedes a waiting one (R5).
+- **R4.** The decision and the new run are saved together, and two decisions for the same pull request at the same moment cannot both start a run: the database refuses a second run in a non-terminal state for one pull request (see the [ERD](../erd/reviews.md)), and the loser decides again with what the winner wrote.
+- **R5.** **A newer head supersedes.** When a run is asked for a new head, the runs of older heads of the same pull request that are `waitingForChecks` or `queued` become `superseded`; one that is `running` is told to stop and becomes `superseded` when its worker notices (at its next heartbeat at the latest), and its partial result is not kept. A manual run on the same head never supersedes a running one (rule 6 refuses it instead).
+- **R6.** When `sources` reports a pull request closed (`sources.pull-request.closed`), its runs that are `waitingForChecks` or `queued` become `cancelled` with the reason `pullRequestClosed`, and a running one is told to stop as in R5.
+- **R7.** A person with the right can cancel a run that is `waitingForChecks`, `queued` or `running`.
+
+### 4.3 Waiting for checks
+
+- **W1.** When the target waits for checks and `sources` offers the build status of the head (section 9), a new run is `waitingForChecks` until every check of the head, apart from the ignored ones, has finished, or until **30 minutes** (a setting) have passed; then it is `queued`. Without a build status from `sources` the option has no effect and the screen says so; runs are `queued` at once.
+- **W2.** When a check of the head failed, an **automatic** run is `skipped` with the reason `checksFailed`; a **manual** run is reviewed anyway.
+- **W3.** A job moves waiting runs on every minute (W1); it reads the build status through `sources` and never asks the code host itself.
+
+### 4.4 Running a review
+
+- **X1.** The review worker claims the oldest `queued` run; two workers never claim the same run. A claimed run is `running`, carries the worker's instance id and a **heartbeat** that the worker renews while it works.
+- **X2.** A run whose heartbeat is older than the **run timeout** (15 minutes, a setting) is `failed` with the reason `stalled` by a job every five minutes. A run that failed for a reason that may pass (`stalled`, the LLM endpoint unreachable or rate-limited) is asked again **once**, as a new run with the next attempt number, when its head is still the pull request's current head; otherwise it stays `failed` and a person can ask another round.
+- **X3.** The worker clones the repository at the head commit with a **read-only** credential, computes the change against the target branch, and gives the reviewer the clone, the change, the target's model and the prompt. The clone is removed when the run ends, and the worker removes clones left by an earlier process when it starts. **Code in the clone is read, never run**: the worker runs no build, no test, no hook and no script of the repository, and the reviewer's tools only read files and search text.
+- **X4.** The worker holds **no key that can decrypt a stored secret**. For each claimed run it asks the application's API, on an internal endpoint that only the worker can reach, for that run's clone credential and the LLM key; it keeps them in memory for the run only, and never writes them to the database, a log, a file in the clone, a finding or an event. A credential that can write to the code host is never given to the worker (section 9).
+- **X5.** The prompt is the module's own prompt plus, when the repository has one, the instructions of a **`.reviewbot.yaml`** file read **from the target branch, not from the pull request's head**, so a change cannot rewrite the instructions it is reviewed with. The module reads `prePrReviewPrompt`, `postPrReviewPrompt` and `customSuggestions`; other keys (for example `standardsRepos`, `databaseRepos`) are left to other add-ons and ignored without them; a file that cannot be read is noted on the run and the review goes on without it.
+- **X6.** The reviewer's answer is checked before it is stored: a finding without a file, a title or a comment, with a severity outside the set, with lines outside the file or with a file the change does not touch is **dropped**, and the run records how many were dropped. At most **50 findings** (a setting) are stored per run, the most severe first.
+- **X7.** The run's terminal state, its findings, the outcome of its head and the event `reviews.run.completed` are written in **one transaction**, so no other module or add-on hears of a run whose result was not saved.
+- **X8.** A run records the model, the input and output tokens and, when the endpoint reports it, the cost.
+
+### 4.5 Outcomes
+
+- **OC1.** Each head commit of a pull request that had a run has one outcome. A completed run sets it to `clean` (no finding kept) or `findings`, with the counts per severity; the latest completed run of the head wins, so another round can lower the counts.
+- **OC2.** **A weaker outcome never replaces a stronger one**: an outcome from a completed run is never replaced by `failed`, `skipped` or `superseded`, and among those three `failed` is stronger than `skipped`, which is stronger than `superseded`. A `cancelled` run does not change the outcome.
+- **OC3.** The pull request list shows the outcome of the pull request's **current** head, or that a run is waiting, queued or running; a pull request whose last outcome belongs to an older head says so ("reviewed at an older commit").
+
+### 4.6 Findings and the review page
+
+- **F1.** The review page of a pull request shows the latest run of the current head (its summary, outcome, model, time taken and findings) and lists the older runs, each readable.
+- **F2.** Findings can be filtered: all or unresolved only, and by severity. They are ordered by severity, then file and line.
+- **F3.** A person with the right can mark a finding **resolved** and not resolved again. Resolution belongs to that finding of that run; a later run's findings start unresolved (whether a resolution can follow a finding to the next run is an open question, section 10).
+- **F4.** **Copy concerns** puts the findings shown (after the filters) on the clipboard as numbered plain text, the same for every finding:
+
+  ```
+  1. [critical] <title>
+     <file>:<start line>-<end line> · <type> · <category> · confidence <0.00-1.00>
+     <comment>
+     Evidence: <evidence>
+     Verify: <what to verify>
+     Suggested fix:
+     <suggested fix>
+  ```
+
+  A line whose value is empty is left out. **Copy one** does the same for one finding, numbered 1. The text is built in the browser from what the page already shows; no operation of the API is added for it.
+- **F5.** A finding's text can contain code of the repository. It is shown to people who may read reviews and is never put in an event, an audit entry or a log line.
+
+### 4.7 Secrets and settings
+
+- **S1.** The LLM key is a **secret setting** of the installation: written by an administrator, never returned by any operation, never logged. The endpoint's address, the default model, and the limits named in this PRD (30 minutes for checks, 15 minutes for a run, 50 findings) are ordinary settings.
+- **S2.** The LLM endpoint is called through the platform's client for outside services (time limits, limited repeats of reads only, a circuit that opens, no redirects) with the platform's address check, so the endpoint must be a public address or one on a network the operator listed for that client.
+
+### 4.8 Extension points
+
+- **E1.** The module's Contracts offer, for other add-ons: **start rules** (`IReviewStartRule`: given the pull request, the head, the trigger and the runs the head and the pull request already have, allow or refuse with a stable code; appended after the module's own rules, R3), and **result sinks** (`IReviewResultSink`: given a run that reached a terminal state, with its outcome and its findings).
+- **E2.** A result sink is called in **one place**: the module's own handler of `reviews.run.completed`, in the API process, once per run and sink. It is **never** called by the worker, so code that writes to a code host never runs where the reviewed code is. A sink that fails is retried by the platform's handling of events; a sink never changes the run.
+- **E3.** A run asked for by another add-on (trigger source `extension`) goes through the same chain of start rules as any other.
+- **E4.** No extension point gives access to a stored secret, to this module's tables or to the worker. The points that change how the reviewer works (prompt blocks, more filters of findings, more tools for the reviewer) come with the LLM reviewer, as additions to the Contracts.
+
+### 4.9 Contract offered to other modules and add-ons
+
+- **K1.** The Contracts offer runs and outcomes **by id**, **by pull request** (the runs and the outcome of its current head) and **by many pull request ids** (for a list), with the counts per severity, and the findings of one run.
+- **K2.** Every result carries ids of `sources` (pull request, project), never a copy of their names.
+
+### 4.10 Concurrency and repeats
+
+- **C1.** A change to a target and the resolution of a finding need the record's version (`If-Match`); a stale version is refused. Making a project a target and asking for a manual run can be repeated safely with the same `Idempotency-Key`, as in Eolent's [API conventions](https://github.com/eolent/eolent/blob/main/spec/api-conventions.md).
+
+## 5. Lifecycles
+
+| Entity | States | Transitions |
+|---|---|---|
+| Target | enabled, disabled | either way (T3) |
+| Run | `waitingForChecks`, `queued`, `running`, and the terminal `completed`, `skipped`, `failed`, `superseded`, `cancelled` | new → `waitingForChecks` (W1) or `queued`, or straight to `skipped` when a start rule refuses an automatic run (R3); `waitingForChecks` → `queued` (W1) or `skipped` (W2); `queued` → `running` (X1); `running` → `completed` or `failed` (X2); `waitingForChecks`, `queued` or `running` → `superseded` (R5) or `cancelled` (R6, R7). A terminal state is never left; asking again makes a new run (X2) |
+| Finding | unresolved, resolved | either way (F3) |
+| Outcome | `clean`, `findings`, `failed`, `skipped`, `superseded` | by the rules of OC1 and OC2 |
+
+## 6. Permissions
+
+| Permission | Allows |
+|---|---|
+| `Reviews.Targets.Read` / `Manage` | read targets; make a project a target, change its options, disable and enable it |
+| `Reviews.Runs.Read` | the pull request column, the review page, runs and outcomes |
+| `Reviews.Runs.Request` | another round (R2) |
+| `Reviews.Runs.Cancel` | R7 |
+| `Reviews.Findings.Read` | the findings of a run, and copying them |
+| `Reviews.Findings.Resolve` | F3 |
+| `Reviews.Jobs.Run` | start the module's jobs by hand |
+
+Branchyard's roles: the **viewer** gets the three `Read` permissions of runs, findings and targets; the **tester** gets those, `Runs.Request` and `Findings.Resolve`; the **administrator** gets all. Reading a review needs `Sources.PullRequests.Read` too, because the screens show the pull request.
+
+## 7. Events and jobs
+
+Events: `reviews.target.created`, `.updated`, `.disabled`, `.enabled`; `reviews.run.completed`, published for **every** terminal state (completed, skipped, failed, superseded, cancelled), with the run's id, the pull request's and the project's ids, the head commit, the terminal state, the reason code and the counts per severity; `reviews.outcome.changed`, with the pull request's id, the head commit, the outcome and the counts. **No event carries a title, a finding's text, code or a person's name.**
+
+Jobs (Eolent's jobs module): `Reviews.Dispatch` every minute (W3), `Reviews.ReapStalled` every five minutes (X2). Neither has a working-day calendar: they run whenever the application runs.
+
+## 8. Out of scope for this module
+
+- Writing anything to a code host (comments, statuses, checks, reactions), reading mentions on the code host, and any limit on the number of automatic reviews: other add-ons, through section 4.8.
+- Running the reviewed code, its tests or its build.
+- Learning from earlier reviews (memory per repository), standards repositories, checks of database contracts, security reviews, and searches across repositories.
+- Hosting reviews for several organisations: Branchyard is single-tenant.
+- Importing the history of another review tool.
+
+## 9. What this module needs from `sources`
+
+`sources` offers today, per pull request: its id, the project's id and name, the clone address, the kind of source, the number, the title, the source branch, the head commit, the state and whether it is from a fork; and its events carry the new head commit. This module needs more, and each item is a change to Branchyard's `sources` (its PRD, its Contracts and their package), made there and released before the part of this module that uses it:
+
+| # | Need | Used by | Until it exists |
+|---|---|---|---|
+| N1 | The **target branch** of a pull request in the lookup (`sources` stores it already) | X3, X5 | Nothing works that compares with the target branch: the worker cannot compute the change. Needed before the first real review (the fake reviewer does not need it) |
+| N2 | Whether a pull request is a **draft**, where the host reports it | R3 rule 5 | Rule 5 allows every pull request |
+| N3 | The **build status** of a head commit (each check's name and state) | W1, W2 | Runs do not wait for checks (W1) |
+| N4 | A way for the API to hand the worker a **read-only clone credential** of one project for one run. `sources` keeps a credential inside the module today (its K4); the change is a narrow lookup that answers the credential only to this purpose, never to a screen, a log or an event | X3, X4 | The worker can only clone repositories that need no credential |
+
+## 10. Open questions
+
+1. **N4: how the credential leaves `sources`.** Either `sources` offers a lookup for clone credentials (its K4 amended for exactly this, the credential still never in a screen, log, audit entry or event), or the API process proxies the clone for the worker and adds the credential itself, so the credential never leaves the API process. The first is simpler; the second keeps `sources`' rule as it is. Decided with the change to `sources`, before the first real review.
+2. **Is the clone credential read-only?** A code host account that can only read is the installation's choice, not something this module can check. The documentation of an installation states it; the worker never asks for more than to read.
+3. **Can a resolution follow a finding to the next run?** Matching a finding of one run to one of the next (same file, close lines, similar title) is possible but can be wrong. Left out until people ask for it.
+4. **Run the worker's dispatch of events off.** X7 relies on the API process, not the worker, delivering `reviews.run.completed` (E2). If the platform cannot switch the delivery of events off for one process, the API process runs a job instead that hands finished runs to the sinks, keyed by run id so a repeat does nothing.
+5. **How long runs and findings are kept.** Kept for now; a pruning job with a setting when the table grows.
+
+## 11. Enforced by
+
+| Requirement | Check |
+|---|---|
+| T1, R4, X1, OC1 | Unique indexes and the partial unique index of the [ERD](../erd/reviews.md), and a test where two requests for the same pull request race |
+| R3, R5, R6, W1, W2, OC2 | **Table tests** of the start rules and of the outcome precedence: one row per case, pure functions with no database |
+| R1, R2, R7, T2, T3, T4, F1, F2, F3, X2, X6, X8 | Domain and acceptance tests of the module, with the fake reviewer and a fake of the `sources` Contracts |
+| X3, X4 | A test that the worker's process has no key ring, that the internal endpoint answers only the worker, and that no log line, row, file in the clone or event contains the credential or the key |
+| X5 | A test with a `.reviewbot.yaml` that differs between the target branch and the head: the target branch's is used |
+| X7, E2 | A test that a run's terminal state and its event are written together, and that a result sink is called from the API's handler and never from the worker |
+| F4 | Tests of the copy text in the web project, one per optional line |
+| F5, section 7 | A test that no event, audit entry or log line carries a finding's text |
+| S1, S2 | A test that the key is a secret setting and the LLM client is registered with the address check |
+| C1 | The black-box conformance suite for concurrency and idempotency |
+| Permissions, events, jobs | The module manifest, validated by the manifest checks |
