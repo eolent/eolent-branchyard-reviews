@@ -28,6 +28,9 @@ public sealed class ApiClient
     /// <summary>The header of the credential (the API's <c>WorkerEndpoints.KeyHeader</c>).</summary>
     public const string KeyHeader = "X-Reviews-Worker-Key";
 
+    /// <summary>The shortest credential the API accepts (the API's <c>WorkerEndpoints.MinimumKeyLength</c>).</summary>
+    public const int MinimumKeyLength = 32;
+
     /// <summary>The waits before each repeat of a report that met a server error or no answer: a finished review is not given up on one failure, and the reaper is the backstop.</summary>
     public static readonly IReadOnlyList<TimeSpan> DefaultRetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
 
@@ -77,6 +80,8 @@ public sealed class ApiClient
                         return ReportOutcome.NotClaimed;
                     case >= HttpStatusCode.InternalServerError or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests when attempt < _retryDelays.Count:
                         break;
+                    case HttpStatusCode.Unauthorized or HttpStatusCode.NotFound:
+                        throw new WorkerRefusedException($"The API answered {(int)status} to the {what} of run {run.Id}: the credential is wrong or the API has no Reviews:Worker:Key.");
                     default:
                         throw new HttpRequestException($"The API answered {(int)status} to the {what} of run {run.Id}.", null, status);
                 }
@@ -105,3 +110,9 @@ public sealed class ApiClient
         return response.StatusCode;
     }
 }
+
+/// <summary>
+/// The API refused the worker process itself (a wrong credential, or no credential configured there). Every further claim would end the same way and leave a run to be reaped as stalled, so
+/// the worker stops instead of draining the queue.
+/// </summary>
+public sealed class WorkerRefusedException(string message) : Exception(message);

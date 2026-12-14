@@ -14,6 +14,10 @@ string Required(string name) => builder.Configuration[name] is { Length: > 0 } v
 var database = Required("REVIEWS_WORKER_DATABASE");
 var api = new Uri(Required("REVIEWS_WORKER_API"), UriKind.Absolute);
 var key = Required("REVIEWS_WORKER_KEY");
+if (key.Length < ApiClient.MinimumKeyLength)
+{
+    throw new InvalidOperationException($"REVIEWS_WORKER_KEY must be at least {ApiClient.MinimumKeyLength} characters, as the API requires.");
+}
 
 // This build has only the fake reviewer, which answers one made-up finding on every head. It never runs by accident: a deployment must opt in.
 if (!string.Equals(builder.Configuration["REVIEWS_WORKER_FAKE_REVIEWER"], "true", StringComparison.OrdinalIgnoreCase))

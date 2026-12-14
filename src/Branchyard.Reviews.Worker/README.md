@@ -9,7 +9,7 @@ A process of its own that does the reviews of the `reviews` module (PRD section 
 3. **Asks the reviewer.** This build has the fake reviewer only (`FakeReviewer`): it reads no code, calls no model and answers one warning. The LLM reviewer and the clone (X3, X5) come later.
 4. **Hands the result to the API** (`POST /internal/reviews/runs/{id}/result`, `/failure` or `/stopped`). The API checks the answer (X6), stores the findings, ends the run, updates the outcome of its head and publishes `reviews.run.completed`, all in one transaction (X7). The worker writes no end of a run itself.
 
-In the database it only claims and renews. It references no project of the module, holds no key ring and calls no result sink. A failed heartbeat is tried again at the next tick, and a report that meets a server error or no answer is sent again up to three times. A run it still leaves behind (a crash, a lost connection) is failed as `stalled` by the API's reaper after the run timeout and asked again once (X2).
+In the database it only claims and renews. It references no project of the module, holds no key ring and calls no result sink. A failed heartbeat is tried again at the next tick, and a report that meets a server error or no answer is sent again up to three times. If the API refuses the credential (401) or has none configured (404), the worker stops instead of claiming more runs; it refuses to start with a key shorter than 32 characters. A run it still leaves behind (a crash, a lost connection) is failed as `stalled` by the API's reaper after the run timeout and asked again once (X2).
 
 ## Settings (environment)
 

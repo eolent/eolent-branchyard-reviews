@@ -64,11 +64,13 @@ public sealed class ApiClientTests
         Assert.Equal(4, handler.Calls);
     }
 
-    [Fact]
-    public async Task X4_a_refusal_of_the_credential_is_not_repeated()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task X4_a_refusal_of_the_worker_is_not_repeated_and_stops_the_worker(HttpStatusCode refusal)
     {
-        var (client, handler) = Client(Status(HttpStatusCode.Unauthorized));
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.StoppedAsync(Run, "worker-1", CancellationToken.None));
+        var (client, handler) = Client(Status(refusal));
+        await Assert.ThrowsAsync<WorkerRefusedException>(() => client.StoppedAsync(Run, "worker-1", CancellationToken.None));
         Assert.Equal(1, handler.Calls);
     }
 }

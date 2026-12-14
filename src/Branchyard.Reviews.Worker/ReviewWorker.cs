@@ -191,6 +191,12 @@ public sealed partial class WorkerService(ReviewWorker worker, WorkerOptions opt
             {
                 return;
             }
+            catch (WorkerRefusedException e)
+            {
+                // Misconfigured: stop the process (the host stops when a background service fails) rather than claim run after run that cannot be handed over.
+                LogRefused(e);
+                throw;
+            }
 #pragma warning disable CA1031 // A failed turn must not stop the process; the run it held is reaped.
             catch (Exception e)
 #pragma warning restore CA1031
@@ -212,6 +218,9 @@ public sealed partial class WorkerService(ReviewWorker worker, WorkerOptions opt
             }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The API refused the review worker; the worker stops.")]
+    private partial void LogRefused(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A turn of the review worker failed.")]
     private partial void LogTurnFailed(Exception exception);
