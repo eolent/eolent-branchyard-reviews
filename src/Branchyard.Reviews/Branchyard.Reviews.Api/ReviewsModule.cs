@@ -3,6 +3,7 @@ using Branchyard.Reviews.Application;
 using Branchyard.Reviews.Contracts;
 using Branchyard.Reviews.Infrastructure;
 using Eolent.Kernel.Data;
+using Eolent.Kernel.Jobs;
 using Eolent.Kernel.Modules;
 using Eolent.Kernel.Outbox;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,11 @@ public sealed class ReviewsModule : EolentModule
         services.TryAddScoped<IReviewLookup, ReviewLookup>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, PullRequestEvents>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, ResultSinks>());
+        services.TryAddScoped<RunHandoff>();
+        services.TryAddScoped<Reaper>();
+        services.TryAddScoped<IReviewsConfiguration, SettingsReviewsConfiguration>();
+        services.AddEolentJob<ReapStalledJob>(ReapStalledJob.Name);
+        services.AddEolentJob<DispatchJob>(DispatchJob.Name);
         // The sources module (or a fake of it in tests) registers IProjectLookup and IPullRequestLookup; other add-ons register their IReviewStartRule and IReviewResultSink.
     }
 }

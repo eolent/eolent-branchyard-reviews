@@ -112,6 +112,10 @@ public static class ReasonCodes
 
     /// <summary>Whether a failure may pass and the run is asked again once (X2).</summary>
     public static bool MayPass(string reasonCode) => reasonCode is Stalled or EndpointUnreachable or RateLimited;
+
+    /// <summary>Whether a worker may report a run failed with this code (X7); <see cref="Stalled"/> is the reaper's own.</summary>
+    public static bool IsWorkerFailure(string reasonCode)
+        => reasonCode is EndpointUnreachable or RateLimited or CredentialUnavailable or CloneFailed or InvalidAnswer or ReviewerError;
 }
 
 /// <summary>
@@ -249,6 +253,30 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
         StartedAt = now;
         HeartbeatAt = now;
         UpdatedAt = now;
+    }
+
+    /// <summary>A waiting run whose wait is over is queued (W1, W3).</summary>
+    public void Release(DateTimeOffset now)
+    {
+        Require(Status == RunStatus.WaitingForChecks && !StopRequested, "released");
+        Status = RunStatus.Queued;
+        WaitUntil = null;
+        QueuedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>What the reviewer used (X8); kept whatever the run's end.</summary>
+    public void RecordUsage(string? model, int? inputTokens, int? outputTokens, decimal? costUsd)
+    {
+        if (inputTokens < 0 || outputTokens < 0 || costUsd < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(inputTokens), "Usage is never negative.");
+        }
+
+        Model = string.IsNullOrWhiteSpace(model) ? Model : model.Trim();
+        InputTokens = inputTokens ?? InputTokens;
+        OutputTokens = outputTokens ?? OutputTokens;
+        CostUsd = costUsd ?? CostUsd;
     }
 
     /// <summary>A newer head was asked for (R5): a waiting or queued run is superseded at once, a running one is told to stop and ends when its worker notices.</summary>
