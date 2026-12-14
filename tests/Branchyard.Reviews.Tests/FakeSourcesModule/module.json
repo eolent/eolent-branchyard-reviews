@@ -5,6 +5,32 @@
   "displayName": "Sources (fake)",
   "description": "A stand-in for Branchyard's sources module in the reviews module's tests: it declares the module the reviews module depends on and registers fakes of its Contracts.",
   "permissions": [],
-  "entities": [],
-  "operations": []
+  "entities": [
+    {
+      "name": "PullRequest",
+      "tenancy": "tenantScoped",
+      "auditing": false
+    }
+  ],
+  "operations": [],
+  "events": [
+    {
+      "name": "sources.pull-request.created",
+      "direction": "publishes",
+      "entity": "PullRequest",
+      "description": "A pull request was seen for the first time."
+    },
+    {
+      "name": "sources.pull-request.updated",
+      "direction": "publishes",
+      "entity": "PullRequest",
+      "description": "A pull request's head commit, branches or state changed."
+    },
+    {
+      "name": "sources.pull-request.closed",
+      "direction": "publishes",
+      "entity": "PullRequest",
+      "description": "A pull request stopped being open."
+    }
+  ]
 }

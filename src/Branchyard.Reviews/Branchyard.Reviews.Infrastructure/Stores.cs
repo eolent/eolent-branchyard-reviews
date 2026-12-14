@@ -63,6 +63,30 @@ public sealed class EfReviewRunStore(EolentDbContext context) : IReviewRunStore
 
     /// <inheritdoc />
     public void Add(ReviewRun run) => context.Set<ReviewRun>().Add(run);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> ListForHeadAsync(Guid pullRequestId, string headCommit, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>().AsNoTracking()
+            .Where(e => e.PullRequestId == pullRequestId && e.HeadCommit == headCommit)
+            .OrderByDescending(static e => e.CreatedAt).ThenByDescending(static e => e.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> WithActiveRunAsync(IReadOnlyCollection<Guid> pullRequestIds, CancellationToken cancellationToken)
+    {
+        var ids = pullRequestIds.ToList();
+        var found = await context.Set<ReviewRun>().AsNoTracking()
+            .Where(e => ids.Contains(e.PullRequestId) && InProgress.Contains(e.Status) && !e.StopRequested)
+            .Select(static e => e.PullRequestId).Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return found.ToHashSet();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewRun>> InProgressAsync(Guid pullRequestId, CancellationToken cancellationToken)
+        => await context.Set<ReviewRun>()
+            .Where(e => e.PullRequestId == pullRequestId && InProgress.Contains(e.Status))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
 }
 
 /// <summary>The findings in the application's context.</summary>
@@ -70,6 +94,27 @@ public sealed class EfFindingStore(EolentDbContext context) : IFindingStore
 {
     /// <inheritdoc />
     public Task<Finding?> GetAsync(Guid id, CancellationToken cancellationToken) => context.Set<Finding>().SingleOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, SeverityCounts>> CountsAsync(IReadOnlyCollection<Guid> runIds, CancellationToken cancellationToken)
+    {
+        var ids = runIds.ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, SeverityCounts>();
+        }
+
+        var rows = await context.Set<Finding>().AsNoTracking()
+            .Where(e => ids.Contains(e.RunId))
+            .GroupBy(static e => new { e.RunId, e.Severity })
+            .Select(static g => new { g.Key.RunId, g.Key.Severity, Count = g.Count() })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.GroupBy(static r => r.RunId).ToDictionary(static g => g.Key, static g => new SeverityCounts(
+            g.Where(static r => r.Severity == Severity.Critical).Sum(static r => r.Count),
+            g.Where(static r => r.Severity == Severity.Warning).Sum(static r => r.Count),
+            g.Where(static r => r.Severity == Severity.Info).Sum(static r => r.Count),
+            g.Where(static r => r.Severity == Severity.Nitpick).Sum(static r => r.Count)));
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Finding>> ListForRunAsync(Guid runId, bool unresolvedOnly, Severity? severity, CancellationToken cancellationToken)
@@ -95,4 +140,19 @@ public sealed class EfReviewOutcomeStore(EolentDbContext context) : IReviewOutco
     /// <inheritdoc />
     public Task<ReviewOutcome?> GetAsync(Guid pullRequestId, string headCommit, CancellationToken cancellationToken)
         => context.Set<ReviewOutcome>().SingleOrDefaultAsync(e => e.PullRequestId == pullRequestId && e.HeadCommit == headCommit, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ReviewOutcome>> NewestAsync(IReadOnlyCollection<Guid> pullRequestIds, CancellationToken cancellationToken)
+    {
+        var ids = pullRequestIds.ToList();
+        var rows = await context.Set<ReviewOutcome>().AsNoTracking()
+            .Where(e => ids.Contains(e.PullRequestId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // At most a few heads per pull request have an outcome, so the newest is picked here rather than with a window function.
+        return [.. rows.GroupBy(static o => o.PullRequestId).Select(static g => g.OrderByDescending(static o => o.UpdatedAt).ThenByDescending(static o => o.Id).First())];
+    }
+
+    /// <inheritdoc />
+    public void Add(ReviewOutcome outcome) => context.Set<ReviewOutcome>().Add(outcome);
 }

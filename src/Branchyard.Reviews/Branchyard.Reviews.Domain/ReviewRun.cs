@@ -248,6 +248,7 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
         ClaimedBy = worker;
         StartedAt = now;
         HeartbeatAt = now;
+        UpdatedAt = now;
     }
 
     /// <summary>A newer head was asked for (R5): a waiting or queued run is superseded at once, a running one is told to stop and ends when its worker notices.</summary>
@@ -355,6 +356,7 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
         {
             StopRequested = true;
             StopReasonCode = reasonCode;
+            UpdatedAt = now;
             return;
         }
 
@@ -367,6 +369,7 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
         Status = terminal;
         ReasonCode = reasonCode;
         FinishedAt = now;
+        UpdatedAt = now;
     }
 
     private void Require(bool allowed, string change)

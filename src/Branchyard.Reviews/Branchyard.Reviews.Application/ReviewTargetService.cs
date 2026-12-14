@@ -1,10 +1,12 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Branchyard.Reviews.Contracts;
 using Branchyard.Reviews.Domain;
 using Branchyard.Sources.Contracts;
 using Eolent.Kernel.Errors;
 using Eolent.Kernel.Identifiers;
+using Eolent.Kernel.Outbox;
 using Eolent.Kernel.Persistence;
 using Eolent.Kernel.Validation;
 using FluentValidation;
@@ -95,10 +97,13 @@ public sealed class ReviewTargetService
     private readonly IUnitOfWork _unit;
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _time;
+    private readonly IOutbox _outbox;
 
     /// <summary>Creates the service.</summary>
-    public ReviewTargetService(IReviewTargetStore store, IProjectLookup projects, IUnitOfWork unit, IIdGenerator ids, TimeProvider time)
+    public ReviewTargetService(IReviewTargetStore store, IProjectLookup projects, IUnitOfWork unit, IIdGenerator ids, TimeProvider time, IOutbox outbox)
     {
+        ArgumentNullException.ThrowIfNull(outbox);
+        _outbox = outbox;
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(unit);
@@ -141,6 +146,7 @@ public sealed class ReviewTargetService
             UpdatedAt = now,
         };
         _store.Add(target);
+        Publish(ReviewEventTypes.TargetCreated, target);
         try
         {
             await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -166,15 +172,29 @@ public sealed class ReviewTargetService
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(change);
         new UpdateReviewTargetValidator().Validate(change).ThrowIfInvalid();
+        var before = (target.IsEnabled, target.AutomaticReviews, target.ReviewForksAutomatically, target.WaitForChecks, target.IgnoredChecks, target.Model);
         target.IsEnabled = change.IsEnabled ?? target.IsEnabled;
         target.AutomaticReviews = change.AutomaticReviews ?? target.AutomaticReviews;
         target.ReviewForksAutomatically = change.ReviewForksAutomatically ?? target.ReviewForksAutomatically;
         target.WaitForChecks = change.WaitForChecks ?? target.WaitForChecks;
         target.IgnoredChecks = change.ClearIgnoredChecks ? null : change.IgnoredChecks is null ? target.IgnoredChecks : Blank(change.IgnoredChecks);
         target.Model = change.ClearModel ? null : change.Model is null ? target.Model : Blank(change.Model);
+        if (before.IsEnabled != target.IsEnabled)
+        {
+            Publish(target.IsEnabled ? ReviewEventTypes.TargetEnabled : ReviewEventTypes.TargetDisabled, target);
+        }
+
+        if ((before.AutomaticReviews, before.ReviewForksAutomatically, before.WaitForChecks, before.IgnoredChecks, before.Model)
+            != (target.AutomaticReviews, target.ReviewForksAutomatically, target.WaitForChecks, target.IgnoredChecks, target.Model))
+        {
+            Publish(ReviewEventTypes.TargetUpdated, target);
+        }
+
         target.UpdatedAt = _time.GetUtcNow();
         await _unit.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private void Publish(string type, ReviewTarget target) => _outbox.Publish(type, new ReviewTargetEventData(target.Id, target.ProjectId), target.Id.ToString());
 
     private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

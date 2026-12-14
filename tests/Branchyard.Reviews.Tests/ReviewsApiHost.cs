@@ -9,6 +9,7 @@ using Branchyard.Reviews.Api;
 using Eolent.Kernel.AspNetCore;
 using Eolent.Kernel.Authorization;
 using Eolent.Kernel.Data;
+using Eolent.Kernel.Data.PostgreSql;
 using Eolent.Kernel.Modules;
 using Eolent.Kernel.Settings;
 using Eolent.Kernel.Tenants;
@@ -46,7 +47,8 @@ public sealed class ReviewsApiHost : IAsyncDisposable
         public Task<TenantInfo?> FindBySlugAsync(string slug, CancellationToken cancellationToken) => Task.FromResult(All.FirstOrDefault(t => t.Slug == slug));
     }
 
-    public ReviewsApiHost()
+    /// <summary>Starts the host on the in-memory provider, or on PostgreSQL when <paramref name="connectionString"/> is given (a database whose schema the fixture created).</summary>
+    public ReviewsApiHost(string? connectionString = null, Action<IServiceCollection>? services = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -64,7 +66,18 @@ public sealed class ReviewsApiHost : IAsyncDisposable
         builder.Services.AddEolentSettings();
         builder.Services.AddEolentListQueries();
         var database = Guid.NewGuid().ToString();
-        builder.Services.AddEolentData<Context>((_, options) => options.UseInMemoryDatabase(database));
+        builder.Services.AddEolentData<Context>((_, options) =>
+        {
+            if (connectionString is null)
+            {
+                options.UseInMemoryDatabase(database);
+            }
+            else
+            {
+                options.UseEolentPostgreSql(connectionString);
+            }
+        });
+        services?.Invoke(builder.Services);
         builder.Services.AddEolentOutbox();
         builder.Services.AddEolentTestAuthentication(_issuer);
         _app = builder.Build();

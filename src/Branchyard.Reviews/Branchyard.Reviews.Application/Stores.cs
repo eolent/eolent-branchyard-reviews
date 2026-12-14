@@ -47,6 +47,15 @@ public interface IReviewRunStore
 
     /// <summary>Adds a new run; it is saved by the unit of work.</summary>
     void Add(ReviewRun run);
+
+    /// <summary>The runs of one head of a pull request, newest first.</summary>
+    Task<IReadOnlyList<ReviewRun>> ListForHeadAsync(Guid pullRequestId, string headCommit, CancellationToken cancellationToken);
+
+    /// <summary>The pull requests among <paramref name="pullRequestIds"/> that have a run in progress that is not being stopped.</summary>
+    Task<IReadOnlySet<Guid>> WithActiveRunAsync(IReadOnlyCollection<Guid> pullRequestIds, CancellationToken cancellationToken);
+
+    /// <summary>The runs of a pull request that are in progress (waiting, queued or running), tracked for change.</summary>
+    Task<IReadOnlyList<ReviewRun>> InProgressAsync(Guid pullRequestId, CancellationToken cancellationToken);
 }
 
 /// <summary>The findings (ERD <c>Finding</c>).</summary>
@@ -55,6 +64,9 @@ public interface IFindingStore
     /// <summary>One finding by id, or null.</summary>
     Task<Finding?> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The counts per severity of the findings of each run; a run without findings is absent.</summary>
+    Task<IReadOnlyDictionary<Guid, SeverityCounts>> CountsAsync(IReadOnlyCollection<Guid> runIds, CancellationToken cancellationToken);
+
     /// <summary>The findings of a run in the order of F2 (severity, file, line: their ordinal), filtered (F2).</summary>
     Task<IReadOnlyList<Finding>> ListForRunAsync(Guid runId, bool unresolvedOnly, Severity? severity, CancellationToken cancellationToken);
 }
@@ -62,6 +74,12 @@ public interface IFindingStore
 /// <summary>The outcomes (ERD <c>ReviewOutcome</c>).</summary>
 public interface IReviewOutcomeStore
 {
-    /// <summary>The outcome of one head, or null.</summary>
+    /// <summary>The outcome of one head, or null; tracked for change.</summary>
     Task<ReviewOutcome?> GetAsync(Guid pullRequestId, string headCommit, CancellationToken cancellationToken);
+
+    /// <summary>The newest outcome of each of the pull requests (OC3).</summary>
+    Task<IReadOnlyList<ReviewOutcome>> NewestAsync(IReadOnlyCollection<Guid> pullRequestIds, CancellationToken cancellationToken);
+
+    /// <summary>Adds the first outcome of a head; it is saved by the unit of work.</summary>
+    void Add(ReviewOutcome outcome);
 }

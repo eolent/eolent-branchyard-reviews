@@ -1,8 +1,10 @@
 using System;
 using Branchyard.Reviews.Application;
+using Branchyard.Reviews.Contracts;
 using Branchyard.Reviews.Infrastructure;
 using Eolent.Kernel.Data;
 using Eolent.Kernel.Modules;
+using Eolent.Kernel.Outbox;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -26,6 +28,11 @@ public sealed class ReviewsModule : EolentModule
         services.TryAddScoped<ReviewTargetService>();
         services.TryAddScoped<ReviewRunService>();
         services.TryAddScoped<FindingService>();
-        // The sources module (or a fake of it in tests) registers IProjectLookup and IPullRequestLookup; other add-ons register their IReviewStartRule.
+        services.TryAddScoped<RunResults>();
+        services.TryAddScoped<RunStarter>();
+        services.TryAddScoped<IReviewLookup, ReviewLookup>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, PullRequestEvents>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IEventSubscriber, ResultSinks>());
+        // The sources module (or a fake of it in tests) registers IProjectLookup and IPullRequestLookup; other add-ons register their IReviewStartRule and IReviewResultSink.
     }
 }
