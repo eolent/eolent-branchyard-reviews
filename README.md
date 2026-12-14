@@ -4,4 +4,7 @@ An add-on to [Branchyard](https://github.com/eolent/eolent-branchyard) that revi
 
 Built on [Eolent](https://github.com/eolent/eolent) (.NET API and React web), like Branchyard. **Nothing is built yet**: the design comes first.
 
+- [PRD: Reviews](docs/prd/reviews.md): what the module must do
+- [ERD: Reviews](docs/erd/reviews.md): its tables and how they stay consistent
+
 Licence: Apache-2.0.
