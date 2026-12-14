@@ -95,6 +95,12 @@ public sealed class ReviewsApiHost : IAsyncDisposable
         _app.UseEolentAuthorization();
         _app.MapEolentReviews();
         _app.MapEolentReviewsWorker();
+        // Only the operations of this module are described (the fake sources module is hosted for its services); the worker's internal endpoint is excluded from the description.
+        _app.MapEolentOpenApi(options =>
+        {
+            options.Title = "Branchyard Reviews";
+            options.CheckManifests = false;
+        });
         _app.StartAsync().GetAwaiter().GetResult();
     }
 
