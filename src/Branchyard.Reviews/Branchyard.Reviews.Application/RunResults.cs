@@ -67,14 +67,24 @@ public sealed class RunResults
         {
             outcome = ReviewOutcome.First(_ids.NewId(), run.PullRequestId, run.HeadCommit, run.Id, next, counts);
             outcome.CreatedAt = _time.GetUtcNow();
+            outcome.UpdatedAt = outcome.CreatedAt;
             _outcomes.Add(outcome);
         }
-        else if (!outcome.Apply(run.Id, next, counts))
+        else
         {
-            return;
-        }
+            if (!ReviewOutcome.Replaces(next, outcome.Outcome))
+            {
+                return;
+            }
 
-        outcome.UpdatedAt = _time.GetUtcNow();
+            // A run of the same strength takes the outcome over (lastRunId) even when the kind and counts stay; the row changed, the event says only what others can see.
+            var changed = outcome.Apply(run.Id, next, counts);
+            outcome.UpdatedAt = _time.GetUtcNow();
+            if (!changed)
+            {
+                return;
+            }
+        }
 
         _outbox.Publish(ReviewEventTypes.OutcomeChanged,
             new ReviewOutcomeChangedData(outcome.PullRequestId, outcome.HeadCommit, ReviewMapping.Code(outcome.Outcome), ReviewMapping.Counts(outcome.Counts)), outcome.PullRequestId.ToString());

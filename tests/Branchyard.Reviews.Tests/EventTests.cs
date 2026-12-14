@@ -203,6 +203,33 @@ public sealed class EventTests : IAsyncDisposable
         Assert.Equal(2, (await _host.RunsAsync(pullRequest.Id)).Count);
     }
 
+    // OC2: a later run of the same strength takes the outcome over (lastRunId, updatedAt) without a second outcome.changed event.
+    [Fact]
+    public async Task OC2_a_run_of_the_same_strength_takes_the_outcome_over_without_a_new_event()
+    {
+        await TargetAsync();
+        var pullRequest = PullRequest(fork: true);
+        await CreatedAsync(pullRequest);
+        var first = Assert.Single(await _host.RunsAsync(pullRequest.Id));
+        var before = await _host.InTenantAsync(sp => sp.GetRequiredService<IReviewLookup>().GetForPullRequestAsync(pullRequest.Id, CancellationToken.None));
+
+        var later = ReviewRun.New(Guid.CreateVersion7(), _project.Id, pullRequest.Id, 7, pullRequest.HeadCommit, "main", true, RunTrigger.Automatic, RunTriggerSource.Extension, null, null,
+            "test.limit", DateTimeOffset.UtcNow.AddSeconds(1));
+        await _host.InTenantAsync(async sp =>
+        {
+            sp.GetRequiredService<IReviewRunStore>().Add(later);
+            await sp.GetRequiredService<RunResults>().RecordAsync(later, default, CancellationToken.None);
+            await sp.GetRequiredService<Eolent.Kernel.Persistence.IUnitOfWork>().CommitAsync(CancellationToken.None);
+            return true;
+        });
+
+        var after = await _host.InTenantAsync(sp => sp.GetRequiredService<IReviewLookup>().GetForPullRequestAsync(pullRequest.Id, CancellationToken.None));
+        Assert.Equal(first.Id, before.Outcome!.LastRunId);
+        Assert.Equal(later.Id, after.Outcome!.LastRunId);
+        Assert.True(after.Outcome.UpdatedAt > before.Outcome.UpdatedAt);
+        Assert.Single(await _host.EventsAsync(ReviewEventTypes.OutcomeChanged));
+    }
+
     [Fact]
     public async Task Section_7_target_events_say_what_changed()
     {
