@@ -281,6 +281,23 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task X7_a_failure_code_the_api_does_not_take_is_reported_as_reviewerError()
+    {
+        await using var setup = await SetupAsync(nameof(X7_a_failure_code_the_api_does_not_take_is_reported_as_reviewerError));
+        var pullRequest = setup.PullRequest();
+        await setup.CreatedAsync(pullRequest);
+        Assert.Equal(TurnOutcome.Failed, await setup.Worker(new FailingReviewer(ReasonCodes.Stalled)).RunOnceAsync(CancellationToken.None));
+        Assert.Equal((RunStatus.Failed, ReasonCodes.ReviewerError), Pair(Assert.Single(await setup.Host.RunsAsync(pullRequest.Id))));
+    }
+
+    [Fact]
+    public void X7_the_worker_knows_exactly_the_failure_codes_the_api_takes()
+    {
+        var codes = typeof(ReasonCodes).GetFields().Where(static f => f.IsLiteral).Select(static f => (string)f.GetRawConstantValue()!);
+        Assert.All(codes, code => Assert.Equal(ReasonCodes.IsWorkerFailure(code), WorkerFailureCodes.Reportable(code) == code));
+    }
+
+    [Fact]
     public async Task X4_X7_the_endpoint_takes_only_the_worker_process_and_only_for_its_own_running_run()
     {
         await using var setup = await SetupAsync(nameof(X4_X7_the_endpoint_takes_only_the_worker_process_and_only_for_its_own_running_run));

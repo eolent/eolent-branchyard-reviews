@@ -117,14 +117,14 @@ public sealed partial class ReviewWorker
         }
         catch (ReviewerFailedException e)
         {
-            failure = e.ReasonCode;
+            failure = WorkerFailureCodes.Reportable(e.ReasonCode);
         }
 #pragma warning disable CA1031 // Any other error of the reviewer fails the run with reviewerError; the worker goes on with the next run.
         catch (Exception e) when (e is not OperationCanceledException)
 #pragma warning restore CA1031
         {
             LogReviewerError(e, run.Id);
-            failure = "reviewerError";
+            failure = WorkerFailureCodes.ReviewerError;
         }
         finally
         {
@@ -151,7 +151,7 @@ public sealed partial class ReviewWorker
 
         if (failure is not null || reply is null)
         {
-            return await _api.FailureAsync(run, worker, failure ?? "reviewerError", usage, cancellationToken).ConfigureAwait(false) == ReportOutcome.Taken ? TurnOutcome.Failed : TurnOutcome.Lost;
+            return await _api.FailureAsync(run, worker, failure ?? WorkerFailureCodes.ReviewerError, usage, cancellationToken).ConfigureAwait(false) == ReportOutcome.Taken ? TurnOutcome.Failed : TurnOutcome.Lost;
         }
 
         return await _api.ResultAsync(run, worker, reply, cancellationToken).ConfigureAwait(false) == ReportOutcome.Taken ? TurnOutcome.Completed : TurnOutcome.Lost;

@@ -14,6 +14,21 @@ public sealed record Usage(string? Model, int? InputTokens, int? OutputTokens, d
 /// <param name="Usage">What the reviewer used.</param>
 public sealed record ReviewerReply(JsonElement Answer, Usage? Usage);
 
+/// <summary>The failure codes the API takes from a worker (the module's <c>ReasonCodes.IsWorkerFailure</c>); <c>stalled</c> is the reaper's own.</summary>
+public static class WorkerFailureCodes
+{
+    /// <summary>The code of any other error of the reviewer.</summary>
+    public const string ReviewerError = "reviewerError";
+
+    private static readonly HashSet<string> Accepted = new(StringComparer.Ordinal)
+    {
+        "endpointUnreachable", "rateLimited", "credentialUnavailable", "cloneFailed", "invalidAnswer", ReviewerError,
+    };
+
+    /// <summary>The code as the API takes it: one it does not take (a typo, <c>stalled</c>) is reported as <see cref="ReviewerError"/>, so the run still ends now.</summary>
+    public static string Reportable(string? code) => code is not null && Accepted.Contains(code) ? code : ReviewerError;
+}
+
 /// <summary>A reviewer failed in a way the worker reports with one of the failure codes of the ERD (for example <c>rateLimited</c>).</summary>
 public sealed class ReviewerFailedException(string reasonCode, string message) : Exception(message)
 {
