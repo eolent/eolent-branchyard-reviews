@@ -174,8 +174,8 @@ public static class ReviewPrompt
             return;
         }
 
-        // Only the block's own tag (the whole name, not a longer word such as "DiffModel") is broken, so the code in the block stays exactly as it is.
-        var safe = Regex.Replace(Visible(text.Trim()), "<(/?)(?=\\s*" + Regex.Escape(name) + "(?![\\w-]))", @"<\$1", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        // Only a whole tag of the block ("<diff>", "</ diff >"; not "<DiffModel>" nor "count < diff") is broken, so the code in the block stays exactly as it is.
+        var safe = Regex.Replace(Visible(text.Trim()), "<(/?)(?=\\s*" + Regex.Escape(name) + "\\s*>)", @"<\$1", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
             TimeSpan.FromSeconds(1));
         if (user.Length > 0)
         {

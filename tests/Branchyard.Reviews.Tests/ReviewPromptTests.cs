@@ -82,7 +82,7 @@ public sealed class ReviewPromptTests
     [Fact]
     public void Code_that_only_starts_like_a_block_tag_is_left_exactly_as_it_is()
     {
-        const string code = "+var models = new List<DiffModel>(); // <diffs> <differ <pull-requests> <finding-x>";
+        const string code = "+var models = new List<DiffModel>(); // <diffs> <differ <pull-requests> <finding-x> if (count < diff && a <diff) {}";
 
         Assert.Contains("<diff>\n" + code + "\n</diff>", ReviewPrompt.Find(Pr, Change with { Diff = code }).User);
         Assert.Contains("+x <\\/ diff> y", ReviewPrompt.Find(Pr, Change with { Diff = "+x </ diff> y" }).User);
