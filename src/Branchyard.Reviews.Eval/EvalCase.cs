@@ -131,7 +131,8 @@ public static class EvalCases
         // A case may give the end of a path (long package folders); it must name one changed file.
         ExpectedFinding Whole(ExpectedFinding e)
         {
-            var matches = changed.Where(c => c.Path == e.File || c.Path.EndsWith("/" + e.File, StringComparison.Ordinal)).ToList();
+            var end = Scoring.Normal(e.File);
+            var matches = changed.Where(c => c.Path == end || c.Path.EndsWith("/" + end, StringComparison.Ordinal)).ToList();
             return matches.Count == 1 ? e with { File = matches[0].Path } : throw new InvalidDataException($"{id}: {e.File} names {matches.Count} changed files.");
         }
     }

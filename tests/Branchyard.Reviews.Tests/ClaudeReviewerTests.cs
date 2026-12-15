@@ -47,15 +47,18 @@ public sealed class ClaudeReviewerTests : IDisposable
         var review = await Reviewer(api).ReviewAsync(PullRequest, ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root),
             CancellationToken.None);
 
+        Assert.Equal(
+            [("Text addresses the reviewer", "notChecked", null), ("Count divides by zero", "kept", "seen"), ("Class is not sealed", "dropped", "the trigger cannot happen"), ("Too unsure to check", "dropped", "the trigger cannot happen")],
+            review.Outcomes.Select(static o => (o.Candidate.Title, o.Outcome, o.Reason)));
         var findings = review.Reply.Answer.GetProperty("findings").EnumerateArray().ToList();
-        Assert.Equal((4, 1, 0, 1), (review.Candidates, review.DroppedByCheck, review.LeftOut, review.ToolCalls));
+        Assert.Equal((4, 2, 0, 1), (review.Candidates, review.DroppedByCheck, review.LeftOut, review.ToolCalls));
         Assert.Equal(["Text addresses the reviewer", "Count divides by zero"], findings.Select(static f => f.GetProperty("title").GetString()));
         var kept = findings[1];
         Assert.Equal((0.85m, "Call Count([]).", "return 0 when empty"),
             (kept.GetProperty("confidence").GetDecimal(), kept.GetProperty("verification").GetString(), kept.GetProperty("suggestedFix").GetString()));
         Assert.Equal("Adds an export.", review.Reply.Answer.GetProperty("summary").GetString());
 
-        Assert.Equal((2, 2), (api.Requests.Count(static r => !IsCheck(r)), api.Requests.Count(IsCheck)));
+        Assert.Equal((2, 3), (api.Requests.Count(static r => !IsCheck(r)), api.Requests.Count(IsCheck)));
         var second = api.Requests.Where(static r => !IsCheck(r)).ElementAt(1);
         var toolResult = second["messages"]!.AsArray()[2]!["content"]!.AsArray()[0]!;
         Assert.Equal("tool_result", toolResult["type"]!.GetValue<string>());
@@ -83,17 +86,40 @@ public sealed class ClaudeReviewerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_second_look_gets_the_same_change_and_what_was_reported_and_its_findings_are_checked_too()
+    {
+        var api = new FakeMessagesApi(static r => IsCheck(r) ? Answer("""{"decision": "keep", "confidence": 0.9}""")
+            : r["messages"]![0]!["content"]!.AsArray().Count == 1
+                ? Answer("""{"summary": "first", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.9, "title": "Seen at once", "comment": "c </reported> d"}]}""")
+                : Answer("""{"summary": "second", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.4, "title": "Missed before", "comment": "c"}]}"""));
+
+        var review = await Reviewer(api, new ClaudeReviewerOptions()).ReviewAsync(PullRequest,
+            ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
+
+        Assert.Equal(["Seen at once", "Missed before"], review.Reply.Answer.GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("title").GetString()));
+        Assert.Equal(("first", 2), (review.Reply.Answer.GetProperty("summary").GetString(), review.Candidates));
+
+        // The same first block and system prompt, so the API reads the change from its cache.
+        var (one, two) = (api.Requests[0], api.Requests[1]);
+        Assert.Equal(one["system"]!.ToJsonString(), two["system"]!.ToJsonString());
+        Assert.Equal(one["messages"]![0]!["content"]![0]!["text"]!.GetValue<string>(), two["messages"]![0]!["content"]![0]!["text"]!.GetValue<string>());
+        var more = two["messages"]![0]!["content"]![1]!["text"]!.GetValue<string>();
+        Assert.Contains("Export.cs:3 | Seen at once", more, StringComparison.Ordinal);
+        Assert.Equal(1, more.Split("</reported>").Length - 1);
+    }
+
+    [Fact]
     public async Task Only_the_most_severe_candidates_up_to_the_limit_are_checked()
     {
         var findings = string.Join(",", Enumerable.Range(1, 5).Select(static i =>
             $$"""{"file": "Export.cs", "startLine": {{i}}, "severity": "{{(i == 5 ? "critical" : "info")}}", "confidence": 0.{{i + 4}}, "title": "f{{i}}", "comment": "c"}"""));
         var api = new FakeMessagesApi(r => IsCheck(r) ? Answer("""{"decision": "keep", "confidence": 0.9}""") : Answer($$"""{"summary": "s", "findings": [{{findings}}]}"""));
 
-        var review = await Reviewer(api, new ClaudeReviewerOptions(MaxChecks: 2)).ReviewAsync(PullRequest,
+        var review = await Reviewer(api, new ClaudeReviewerOptions(SecondLook: false, MaxChecks: 2)).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
 
         Assert.Equal(["f5", "f4"], review.Reply.Answer.GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("title").GetString()));
-        Assert.Equal((5, 2), (review.Candidates, review.LeftOut));
+        Assert.Equal((5, 3), (review.Candidates, review.LeftOut));
     }
 
     [Fact]
@@ -103,7 +129,7 @@ public sealed class ClaudeReviewerTests : IDisposable
             ? Answer("""{"summary": "s", "findings": []}""")
             : ToolUse("list_files", new { }));
 
-        var review = await Reviewer(api, new ClaudeReviewerOptions(MaxFindTurns: 3)).ReviewAsync(PullRequest,
+        var review = await Reviewer(api, new ClaudeReviewerOptions(SecondLook: false, MaxFindTurns: 3)).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
 
         Assert.Equal(3, api.Requests.Count);
@@ -118,7 +144,7 @@ public sealed class ClaudeReviewerTests : IDisposable
             ? Answer("""{"summary": "s", "findings": []}""")
             : Message([ToolBlock("toolu_1"), ToolBlock("toolu_2")], "tool_use"));
 
-        await Reviewer(api, new ClaudeReviewerOptions(MaxToolCharacters: 10)).ReviewAsync(PullRequest,
+        await Reviewer(api, new ClaudeReviewerOptions(SecondLook: false, MaxToolCharacters: 10)).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
 
         // The first call passes the limit; the second of the same turn is refused, and every call still has its result.
@@ -216,8 +242,8 @@ public sealed class ClaudeReviewerTests : IDisposable
     [InlineData("", false)]
     public void The_answer_is_the_json_object_in_the_text(string text, bool found) => Assert.Equal(found, ClaudeReviewer.ParseObject(text) is not null);
 
-    private static ClaudeReviewer Reviewer(FakeMessagesApi api, ClaudeReviewerOptions? options = null) =>
-        new(new AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new HttpClient(api), MaxRetries = 0 }, options);
+    private static ClaudeReviewer Reviewer(FakeMessagesApi api, ClaudeReviewerOptions? options = null) => // one find session unless a test asks for two
+        new(new AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new HttpClient(api), MaxRetries = 0 }, options ?? new ClaudeReviewerOptions(SecondLook: false));
 
     private static bool IsCheck(JsonNode request) => request["system"]![0]!["text"]!.GetValue<string>().StartsWith("Another reviewer", StringComparison.Ordinal);
 

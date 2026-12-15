@@ -16,13 +16,13 @@ The cases cover planted critical bugs (SQL built from input, a missing ownership
 
 ### Cases from real pull requests
 
-`real/<id>/` holds only a `case.json`. Its `source` names a merged pull request of a public Eolent repository (`repository`, `pullRequest`) and two full commit ids: `base` (the merge base) and `head` (the commit that was reviewed, with its bugs still in). The runner fetches the two commits with `git` into `eval/.cache` (not committed), makes the diff from them and gives the reviewer the target branch's `AGENTS.md` and `CLAUDE.md`, as a real review gets them. Nothing of the fetched code runs. The prompt shows a neutral repository name and number, as for a made-up case (the first run below still showed the real ones).
+`real/<id>/` holds only a `case.json`. Its `source` names a merged pull request of a public Eolent repository (`repository`, `pullRequest`) and two full commit ids: `base` (the merge base) and `head` (the commit that was reviewed, with its bugs still in). The runner fetches the two commits with `git` into `eval/.cache` (not committed), makes the diff from them and gives the reviewer the `AGENTS.md` and `CLAUDE.md` of `base`: the target branch's rules at the commit the change starts from, not its newest ones. Scoring saved answers (`--answers`) needs the two commits too, so `git`, and the network the first time. Nothing of the fetched code runs. The prompt shows a neutral repository name and number, as for a made-up case (the first run below still showed the real ones).
 
 - `expected` holds bugs that a review found and the author fixed, each checked by hand against the code: an earlier finding that was wrong is not expected, and repeating it counts as a false alarm.
 - `accepted` holds other real problems of the same change. Nobody knows every problem of a real change, so a finding there counts neither way. After a run, read each extra finding in the code: a real problem goes to `accepted` with its reason in `about`, a wrong one stays extra. Never add one only because the model said so.
 - `mentions`, on a finding, is for two problems on the same lines: the report must use one of these words to match.
 - A `clean` case is the final version of a merged change whose review found nothing.
-- A path may be given by its end when that names one changed file. The description is the author's, without references to documents that are not public.
+- A path may be given by its end when that names one changed file. The description is the author's, without references to documents that are not public; it may still link to other pull requests of the public repositories, so a case is not fully neutral.
 
 ## Running it
 
@@ -40,7 +40,7 @@ ant auth login   # or set ANTHROPIC_API_KEY
 dotnet run --project src/Branchyard.Reviews.Eval -- --model claude-sonnet-5-5 [--effort high] --save-answers eval/runs/<date>-sonnet --report eval/runs/<date>-sonnet.json
 ```
 
-This runs the reviewer the module uses (`ClaudeReviewer`): the find pass with the read-only tools over the case's `repo/`, then one check per candidate. **It costs money**: every case is at least one model session and one more per candidate; the report ends with the tokens and the cost at list prices, and the progress lines on stderr show it per case. A review that fails (rate limit, refusal, an answer that is not JSON) counts as an unreadable answer, which fails the bar. `--save-answers` keeps the answers, so the run can be scored again (after a change to the scoring or the cases) with `--answers` and no model call.
+This runs the reviewer the module uses (`ClaudeReviewer`): the find pass with the read-only tools over the case's `repo/`, then one check per candidate. **It costs money**: every case is at least one model session and one more per candidate; the report ends with the tokens and the cost at list prices, and the progress lines on stderr show it per case. A review that fails (rate limit, refusal, an answer that is not JSON) counts as an unreadable answer, which fails the bar. `--save-answers` keeps every suspected problem of the find pass, with what the check decided and why (`candidates/`), and the answers, so the run can be scored again (after a change to the scoring or the cases) with `--answers` and no model call.
 
 For the real pull requests add `--cases eval/real`; `--parallel 3` reviews three cases at once (each holds up to four checks of its own, so mind the rate limit).
 

@@ -47,7 +47,7 @@ public sealed class SourceCheckoutsTests : IDisposable
     public async Task A_real_case_gets_its_files_diff_and_target_branch_rules_from_the_two_commits()
     {
         var (origin, first, second) = Origin();
-        var cases = Cases(first, second, "App.cs");
+        var cases = Cases(first, second, "./App.cs");
 
         var one = Assert.Single(EvalCases.Load(cases, checkouts: new SourceCheckouts(Path.Combine(_root, "cache"), _ => origin)));
 

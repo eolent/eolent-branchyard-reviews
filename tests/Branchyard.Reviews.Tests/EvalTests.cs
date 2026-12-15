@@ -295,7 +295,7 @@ public sealed class EvalTests : IDisposable
         var client = new Anthropic.AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new System.Net.Http.HttpClient(api), MaxRetries = 0 };
         var saved = Path.Combine(_answers, "saved");
 
-        var scores = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions(), saved)).RunAsync([c], CancellationToken.None);
+        var scores = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions(SecondLook: false), saved)).RunAsync([c], CancellationToken.None);
         var again = await new EvalRunner(new RecordedReviewer(saved)).RunAsync([c], CancellationToken.None);
 
         var totals = EvalTotals.Of(scores);
@@ -312,7 +312,7 @@ public sealed class EvalTests : IDisposable
         var api = new FakeMessagesApi(static _ => (System.Net.HttpStatusCode.TooManyRequests, "{\"type\": \"error\", \"error\": {\"type\": \"rate_limit_error\", \"message\": \"slow down\"}}"));
         var client = new Anthropic.AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new System.Net.Http.HttpClient(api), MaxRetries = 0 };
 
-        var score = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions())).RunOneAsync(c, CancellationToken.None);
+        var score = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions(SecondLook: false))).RunOneAsync(c, CancellationToken.None);
 
         Assert.False(score.AnswerRead);
         Assert.StartsWith("rateLimited", score.Failure, StringComparison.Ordinal);

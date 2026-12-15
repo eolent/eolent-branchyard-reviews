@@ -11,7 +11,8 @@ namespace Branchyard.Reviews.Eval;
 
 /// <summary>
 /// The LLM reviewer itself, run on a case: both passes of <see cref="ClaudeReviewer"/>, with the read-only tools over the case's <c>repo/</c>. Every call costs money. With
-/// <paramref name="saveAnswers"/> each answer is written to <c>&lt;folder&gt;/&lt;case id&gt;.json</c>, so the run can be scored again with <c>--answers</c> without calling the model.
+/// <paramref name="saveAnswers"/> each answer is written to <c>&lt;folder&gt;/&lt;case id&gt;.json</c>, so the run can be scored again with <c>--answers</c> without calling the model,
+/// and every candidate with what became of it to <c>&lt;folder&gt;/candidates/&lt;case id&gt;.json</c>.
 /// </summary>
 public sealed class ModelReviewer(AnthropicClient client, ClaudeReviewerOptions options, string? saveAnswers = null, TextWriter? log = null) : IEvalReviewer
 {
@@ -35,7 +36,8 @@ public sealed class ModelReviewer(AnthropicClient client, ClaudeReviewerOptions 
 
         if (saveAnswers is not null)
         {
-            Directory.CreateDirectory(saveAnswers);
+            var candidates = Directory.CreateDirectory(Path.Combine(saveAnswers, "candidates")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(candidates, evalCase.Id + ".json"), JsonSerializer.Serialize(review.Outcomes, Indented), cancellationToken).ConfigureAwait(false);
             await File.WriteAllTextAsync(Path.Combine(saveAnswers, evalCase.Id + ".json"), JsonSerializer.Serialize(review.Reply.Answer, Indented), cancellationToken).ConfigureAwait(false);
         }
 
