@@ -60,6 +60,9 @@ public sealed class SourceCheckoutsTests : IDisposable
         Assert.Equal("old rules\n", one.Guidance?.AgentsMd);
         Assert.Null(one.Guidance?.ClaudeMd);
 
+        // The prompt does not name the public repository: a model may remember the fix.
+        Assert.DoesNotContain("eolent/app", one.FindPrompt().User, StringComparison.Ordinal);
+
         // The second time nothing is fetched: the repository is gone.
         Assert.Single(EvalCases.Load(cases, checkouts: new SourceCheckouts(Path.Combine(_root, "cache"), static _ => "/does/not/exist")));
     }

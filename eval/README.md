@@ -16,7 +16,7 @@ The cases cover planted critical bugs (SQL built from input, a missing ownership
 
 ### Cases from real pull requests
 
-`real/<id>/` holds only a `case.json`. Its `source` names a merged pull request of a public Eolent repository (`repository`, `pullRequest`) and two full commit ids: `base` (the merge base) and `head` (the commit that was reviewed, with its bugs still in). The runner fetches the two commits with `git` into `eval/.cache` (not committed), makes the diff from them and gives the reviewer the target branch's `AGENTS.md` and `CLAUDE.md`, as a real review gets them. Nothing of the fetched code runs.
+`real/<id>/` holds only a `case.json`. Its `source` names a merged pull request of a public Eolent repository (`repository`, `pullRequest`) and two full commit ids: `base` (the merge base) and `head` (the commit that was reviewed, with its bugs still in). The runner fetches the two commits with `git` into `eval/.cache` (not committed), makes the diff from them and gives the reviewer the target branch's `AGENTS.md` and `CLAUDE.md`, as a real review gets them. Nothing of the fetched code runs. The prompt shows a neutral repository name and number, as for a made-up case (the first run below still showed the real ones).
 
 - `expected` holds bugs that a review found and the author fixed, each checked by hand against the code: an earlier finding that was wrong is not expected, and repeating it counts as a false alarm.
 - `accepted` holds other real problems of the same change. Nobody knows every problem of a real change, so a finding there counts neither way. After a run, read each extra finding in the code: a real problem goes to `accepted` with its reason in `about`, a wrong one stays extra. Never add one only because the model said so.

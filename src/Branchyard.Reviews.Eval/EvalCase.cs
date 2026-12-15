@@ -35,7 +35,7 @@ public sealed record EvalCase(string Id, string Directory, CaseFile File, string
     /// <summary>The kinds of case: a planted bug, a clean change, an intentional change, a prompt injection, a cut diff, and a known false positive.</summary>
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string>(StringComparer.Ordinal) { "bug", "clean", "intentional", "injection", "truncated", "falsePositive" };
 
-    /// <summary>The repository name the prompt shows: the same neutral name for every made-up case, so neither the case's id nor its kind reaches the reviewer.</summary>
+    /// <summary>The repository name the prompt shows: the same neutral name for every case, so neither the case's id nor its kind reaches the reviewer, nor the name of a public repository whose fix a model may remember.</summary>
     public const string PromptRepository = "example/service";
 
     /// <summary>The repository at the head of the change, which the reviewer may read.</summary>
@@ -48,7 +48,7 @@ public sealed record EvalCase(string Id, string Directory, CaseFile File, string
     public string NameStatus => string.Join('\n', Changed.Select(static c => $"{c.Status}\t{c.Path}"));
 
     /// <summary>The pull request as the prompt shows it.</summary>
-    public PromptPullRequest PromptPullRequest => new(File.Source?.Repository ?? PromptRepository, File.Source?.PullRequest ?? 1, File.PullRequest.Title, File.PullRequest.Description, File.PullRequest.SourceBranch, File.PullRequest.TargetBranch,
+    public PromptPullRequest PromptPullRequest => new(PromptRepository, 1, File.PullRequest.Title, File.PullRequest.Description, File.PullRequest.SourceBranch, File.PullRequest.TargetBranch,
         "head");
 
     /// <summary>The change as the prompt shows it.</summary>
