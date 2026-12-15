@@ -111,6 +111,25 @@ public sealed class ClaudeReviewerTests : IDisposable
         Assert.Contains("used all your tool calls", api.Requests[^1]["messages"]!.ToJsonString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_session_that_has_read_as_much_as_it_may_must_answer()
+    {
+        var api = new FakeMessagesApi(r => r["tool_choice"]!["type"]!.GetValue<string>() == "none"
+            ? Answer("""{"summary": "s", "findings": []}""")
+            : Message([ToolBlock("toolu_1"), ToolBlock("toolu_2")], "tool_use"));
+
+        await Reviewer(api, new ClaudeReviewerOptions(MaxToolCharacters: 10)).ReviewAsync(PullRequest,
+            ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
+
+        // The first call passes the limit; the second of the same turn is refused, and every call still has its result.
+        Assert.Equal(2, api.Requests.Count);
+        var results = api.Requests[1]["messages"]!.AsArray()[2]!["content"]!.AsArray();
+        Assert.Contains("a.Length / 0", results[0]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Contains("as much as it may", results[1]!.ToJsonString(), StringComparison.Ordinal);
+
+        static object ToolBlock(string id) => new { type = "tool_use", id, name = "read_file", input = new { path = "Export.cs" } };
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "rateLimited")]
     [InlineData(HttpStatusCode.Unauthorized, "credentialUnavailable")]

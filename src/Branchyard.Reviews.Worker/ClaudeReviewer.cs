@@ -23,6 +23,7 @@ namespace Branchyard.Reviews.Worker;
 /// <param name="MaxCheckTurns">The most model turns of one check.</param>
 /// <param name="MaxChecks">The most candidates checked in one run (<c>Reviews.MaxChecksPerRun</c>); the others are left out, most severe first.</param>
 /// <param name="CheckParallelism">How many checks run at once.</param>
+/// <param name="MaxToolCharacters">The most characters of tool answers in one session, all of which every later turn sends again; after them the model must answer.</param>
 public sealed record ClaudeReviewerOptions(
     string Model = ClaudeReviewerOptions.DefaultModel,
     string Effort = "high",
@@ -30,7 +31,8 @@ public sealed record ClaudeReviewerOptions(
     int MaxFindTurns = 40,
     int MaxCheckTurns = 20,
     int MaxChecks = 20,
-    int CheckParallelism = 4)
+    int CheckParallelism = 4,
+    int MaxToolCharacters = 400_000)
 {
     /// <summary>The default model (D8).</summary>
     public const string DefaultModel = "claude-sonnet-5-5";
@@ -132,6 +134,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
     {
         List<BetaMessageParam> messages = [new BetaUserMessageParam { Content = prompt.User }];
         var lastTurn = false;
+        var characters = 0;
         for (var turn = 1; ; turn++)
         {
             var response = await CreateAsync(prompt.System, schema, messages, lastTurn, cancellationToken).ConfigureAwait(false);
@@ -176,11 +179,14 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
             foreach (var use in uses)
             {
                 spend.ToolCall();
-                var (answer, isError) = tools.Run(use.Name, use.Input);
+                var (answer, isError) = characters >= _options.MaxToolCharacters
+                    ? ("This session has read as much as it may.", true)
+                    : tools.Run(use.Name, use.Input);
+                characters += answer.Length;
                 results.Add(new BetaToolResultBlockParam { ToolUseID = use.ID, Content = answer, IsError = isError });
             }
 
-            lastTurn = turn + 1 >= maxTurns;
+            lastTurn = turn + 1 >= maxTurns || characters >= _options.MaxToolCharacters;
             if (lastTurn)
             {
                 results.Add(new BetaTextBlockParam { Text = "You have used all your tool calls. Answer now, with the JSON only." });
