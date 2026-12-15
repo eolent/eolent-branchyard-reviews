@@ -37,8 +37,8 @@ public sealed record EvalTotals(int Cases, int Found, int Extra, int Missed, int
     /// <summary>Found findings among the expected ones; 1 when nothing was expected.</summary>
     public decimal Recall => Found + Missed == 0 ? 1m : Math.Round((decimal)Found / (Found + Missed), 3);
 
-    /// <summary>Whether the run meets the bar of D6 (and every answer could be read).</summary>
-    public bool MeetsBar => Precision >= MinPrecision && CriticalMissed == 0 && Unreadable == 0;
+    /// <summary>Whether the run meets the bar of D6 (and every answer could be read); the ratio is compared unrounded (<see cref="Precision"/> is rounded for display).</summary>
+    public bool MeetsBar => (Found + Extra == 0 || Found >= MinPrecision * (Found + Extra)) && CriticalMissed == 0 && Unreadable == 0;
 
     /// <summary>The totals of the cases' scores.</summary>
     public static EvalTotals Of(IReadOnlyList<CaseScore> scores)

@@ -132,6 +132,18 @@ public sealed class EvalTests : IDisposable
         Assert.Equal((1, 0, 0), (score.Found, score.Extra, score.Dropped));
     }
 
+    [Theory]
+    [InlineData(799, 200, false)]
+    [InlineData(800, 200, true)]
+    [InlineData(0, 0, true)]
+    public void D6_precision_is_compared_unrounded(int found, int extra, bool meets)
+    {
+        var totals = new EvalTotals(1, found, extra, 0, 0, 0, 0);
+
+        Assert.Equal(meets, totals.MeetsBar);
+        Assert.Equal(found + extra == 0 ? 1m : 0.8m, totals.Precision);
+    }
+
     [Fact]
     public void A_typed_expectation_needs_the_same_type()
     {
