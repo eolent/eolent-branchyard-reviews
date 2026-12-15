@@ -68,6 +68,11 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         {
             throw new ReviewerFailedException(e.ReasonCode, e.Message) { Usage = UsageOf(spend) };
         }
+        catch (AnthropicException e)
+        {
+            // Any other error of the SDK, such as a response it cannot read (it reads some fields only when they are used, so not only in the call itself).
+            throw new ReviewerFailedException(WorkerFailureCodes.ReviewerError, e.Message) { Usage = UsageOf(spend) };
+        }
     }
 
     private Usage UsageOf(Spend spend) => new(_options.Model, spend.InputTokens, spend.OutputTokens, spend.CostUsd, ReviewPrompt.Version);
@@ -220,6 +225,11 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         catch (AnthropicIOException e)
         {
             throw new ReviewerFailedException("endpointUnreachable", e.Message);
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The SDK reports a timeout so; a run told to stop stays a cancellation.
+            throw new ReviewerFailedException("endpointUnreachable", "The model did not answer in time.");
         }
         catch (AnthropicServiceException e)
         {

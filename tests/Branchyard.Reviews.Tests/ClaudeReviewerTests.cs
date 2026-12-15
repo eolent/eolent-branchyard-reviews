@@ -141,6 +141,39 @@ public sealed class ClaudeReviewerTests : IDisposable
         Assert.True(e.Usage.CostUsd > 0);
     }
 
+    [Theory]
+    [InlineData("timeout", "endpointUnreachable")]
+    [InlineData("connection", "endpointUnreachable")]
+    [InlineData("malformed", "reviewerError")]
+    public async Task A_timeout_a_lost_connection_or_an_unreadable_response_keeps_the_usage_spent_before_it(string failure, string code)
+    {
+        var api = new FakeMessagesApi(r => Turns(r) == 1 ? ToolUse("list_files", new { }) : failure switch
+        {
+            "timeout" => throw new TaskCanceledException("timeout"),
+            "connection" => throw new HttpRequestException("connection lost"),
+            _ => (HttpStatusCode.OK, "{\"id\": 1, \"content\": \"not a list\"}"),
+        });
+
+        var e = await Assert.ThrowsAsync<ReviewerFailedException>(() => Reviewer(api).ReviewAsync(PullRequest,
+            ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None));
+
+        Assert.Equal((code, 1300, 500), (e.ReasonCode, e.Usage!.InputTokens, e.Usage.OutputTokens));
+    }
+
+    [Fact]
+    public async Task A_run_told_to_stop_stays_a_cancellation()
+    {
+        using var stop = new CancellationTokenSource();
+        var api = new FakeMessagesApi(_ =>
+        {
+            stop.Cancel();
+            throw new TaskCanceledException("stopped");
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Reviewer(api).ReviewAsync(PullRequest,
+            ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), stop.Token));
+    }
+
     [Fact]
     public async Task A_check_that_fails_fails_the_review_with_the_usage_of_every_session()
     {
