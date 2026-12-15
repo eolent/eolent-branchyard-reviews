@@ -174,17 +174,19 @@ public sealed class ClaudeReviewerTests : IDisposable
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), stop.Token));
     }
 
-    [Fact]
-    public async Task A_check_that_fails_fails_the_review_with_the_usage_of_every_session()
+    [Theory]
+    [InlineData("refusal", "reviewerError")]
+    [InlineData("end_turn", "invalidAnswer")]
+    public async Task A_check_that_fails_fails_the_review_with_the_usage_of_every_session(string stop, string code)
     {
         var api = new FakeMessagesApi(r => !IsCheck(r)
             ? Answer("""{"summary": "s", "findings": [{"file": "Export.cs", "title": "one", "comment": "c", "confidence": 0.9}, {"file": "Export.cs", "title": "two", "comment": "c", "confidence": 0.9}]}""")
-            : Title(r).Contains("two", StringComparison.Ordinal) ? Message([], "refusal") : Answer("""{"decision": "keep", "confidence": 0.9}"""));
+            : Title(r).Contains("two", StringComparison.Ordinal) ? Message([new { type = "text", text = "I am not sure." }], stop) : Answer("""{"decision": "keep", "confidence": 0.9}"""));
 
         var e = await Assert.ThrowsAsync<ReviewerFailedException>(() => Reviewer(api).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None));
 
-        Assert.Equal(("reviewerError", 3 * 1300, 3 * 500), (e.ReasonCode, e.Usage!.InputTokens, e.Usage.OutputTokens));
+        Assert.Equal((code, 3 * 1300, 3 * 500), (e.ReasonCode, e.Usage!.InputTokens, e.Usage.OutputTokens));
     }
 
     [Theory]

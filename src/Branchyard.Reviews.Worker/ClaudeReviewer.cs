@@ -99,7 +99,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
             try
             {
                 var text = await SessionAsync(ReviewPrompt.Check(pullRequest, c.Candidate), CheckSchema, tools, _options.MaxCheckTurns, spend, cancellationToken).ConfigureAwait(false);
-                return (c, Verdict: ParseObject(text));
+                return (c, Verdict: ParseObject(text) ?? throw new ReviewerFailedException("invalidAnswer", "A check did not answer with a JSON object."));
             }
             finally
             {
@@ -112,13 +112,13 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         var dropped = 0;
         foreach (var (c, verdict) in checks)
         {
-            if (verdict is not { } v || !string.Equals(Text(v, "decision"), "keep", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(Text(verdict, "decision"), "keep", StringComparison.OrdinalIgnoreCase))
             {
                 dropped++;
                 continue;
             }
 
-            findings.Add(Finding(c.Candidate, Number(v, "confidence"), Text(v, "verification"), Text(v, "suggestedFix")));
+            findings.Add(Finding(c.Candidate, Number(verdict, "confidence"), Text(verdict, "verification"), Text(verdict, "suggestedFix")));
         }
 
         var reply = new ReviewerReply(
