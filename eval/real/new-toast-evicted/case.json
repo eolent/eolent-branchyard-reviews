@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "With three refusals open, the only toast that is not a refusal is the new one, so it is removed as soon as it is added.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 181,
+    "base": "724aca7c2b48efb01d55aaac620c9538eb082af0",
+    "head": "686846aedd292e5c005dd108f3b8be1f42dfdc1f"
+  },
+  "pullRequest": {
+    "title": "Show a page action's refusal as an error toast (L1b, part 1)",
+    "description": "First half of step L1b of the list page plan (`docs/plans/list-page.md`, decision 5). The `Toolbar` alignment (decision 6) follows in its own PR, because it changes screenshots.\n\n- `@eolent/ui`: `Toast` takes `tone=\"error\"`. Contract change: README, contract test (the caller's `role=\"alert\"` is kept) and `tests/plain-ui` (its own look).\n- `@eolent/shell`: `useToast().problem(refusal)` draws title, detail and trace id (copy button only with the Clipboard API), has no timer, is `role=\"alert\"`, and is never the toast dropped to make room (of three, the oldest success/info goes first; with only refusals left, the oldest refusal).\n- `useChange().run(call, { failure: \"toast\" })` sends a refusal to that toast; a `412` and field errors stay in `problem`.\n- `ProblemAlert` and the toast show `shell.error.title` when the title is `<code>.Title` (a backend without the message, eolent/eolent-dotnet#315) or the problem was made up. The helpers `problemTitle`, `problemDetail` and `useCopy` are internal to the shell.\n- Tests in `toast.test.tsx`; README bullets; changeset.\n\n`pnpm check` passes locally (701 tests). No screenshot should move: the success and info toasts are unchanged.",
+    "sourceBranch": "feat/l1b-error-toast",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/shell/src/toast.tsx",
+      "startLine": 48,
+      "endLine": 55,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

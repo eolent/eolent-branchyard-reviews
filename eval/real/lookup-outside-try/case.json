@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "The data source is looked up outside the try and throws when there are several, so readiness never answers ready.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 43,
+    "base": "69f8ccf97b1db0c68fe799c495a1e09adc49103f",
+    "head": "9d47129d92c76c25b80a72923a554a0d3f0161ae"
+  },
+  "pullRequest": {
+    "title": "0.1.0-alpha.2: lazy proxies of tenant-scoped entities; seed settings name what is missing",
+    "description": "The documentation fixes follow in their own PR.\n\n## What changes\n- **D1, lazy proxies.** `TenantScopedEntity.tenantId` had a final getter, so Hibernate could not create a lazy proxy of any tenant-scoped entity, and logged HHH000305 at every start (in this repository's CI logs too).\n  - It is `open` now.\n  - A new data contract creates a tenant-scoped entity, takes a reference, asserts it is a `HibernateProxy`, and checks that it still reads only in its tenant (another tenant gets `EntityNotFoundException`). The contract fails without the fix (\"no lazy proxy\").\n  - The KDoc says entity classes and their members must be open: declared `open`, or opened by the Kotlin `jpa` and `all-open` compiler plugins.\n  - The sample's widget opens its one function, and the sample now starts with no HHH000305 line.\n- **G14, seed settings.** An entry of `eolent.identity.seed` or `eolent.identity.host-seed` that lacks a required setting failed with a bare Kotlin NPE from the binder. The required fields are now nullable, with a check that names what is missing:\n  - `eolent.identity.host-seed: every entry needs principal-id (the sub of the operator's tokens).`\n  - `eolent.identity.seed: every entry needs tenant-id, principal-id and email; missing: …`\n\n  Spring reports the message with the entry's index. A binding test covers both.\n- **Health.** `/health/ready` checked nothing, so it answered ready with the database down. The KDoc said \"the data layer provides\" a check, but the data layer does not depend on the web kernel.\n  - The platform auto-configuration now registers `DatabaseReadiness` whenever the application has a `DataSource`: ready when a pool connection is valid within two seconds, otherwise `database_unavailable`.\n  - A unit test covers it: a valid connection, an invalid one, a refused one, and no database at all.\n  - Checked by hand with the sample host and its database container paused: 503 until the container was resumed. Paused, a connection hangs past the check's time limit, so the reason shown is `not_ready`.\n- **Version.** It is now `0.1.0-alpha.2`, in `gradle.properties` and every module manifest (checked by `checkManifestVersions`).\n\n## Checks run locally\n- The data contracts pass on postgres:17, postgres:18, mysql:8.4 and mysql:9.7.\n- The build, the identity tests and the binding test pass.\n- Conformance on PostgreSQL 18: 46 pass, 0 fail, 3 skipped; 25 of 25 operations match.",
+    "sourceBranch": "fix/alpha2-proxy-seeds",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "web/platform/Health.kt",
+      "startLine": 142,
+      "endLine": 144,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

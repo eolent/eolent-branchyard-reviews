@@ -1,0 +1,45 @@
+{
+  "kind": "bug",
+  "about": "Two bugs: the checks run one after another, so the wait is not bounded; and the cache time counts from the start of the run, so slow checks run again on every request. Accepted: the issuer writes no aud, which the decoder requires when an audience is set; If-None-Match is compared exactly, so a weak tag never matches.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 26,
+    "base": "9495a1944b0c6bea1d67ea3f4215cec9a3428ec9",
+    "head": "a3b022787594ece60bdc0a822c8affeac744fb36"
+  },
+  "pullRequest": {
+    "title": "K3d-1: health, the localization resources and the application's own tokens",
+    "description": "The first part of K3d: the platform endpoints of a host, ahead of the sample conformance host in K3d-2.\n\n## What it adds\n\n- **Health:**\n  - `GET /health/live` (200) and `GET /health/ready`. Ready is 200 when every `ReadinessCheck` the application registers is satisfied, and otherwise 503 with the reasons.\n  - Only a closed list of reasons leaves the host: `not_ready`, `database_unavailable` and `migrations_pending`. A check that throws, times out or answers anything else counts as `not_ready` and is logged.\n  - Each check runs on a virtual thread and is bounded to 5 seconds. The answer is shared for 2 seconds, so an anonymous caller cannot make the host run a check per request.\n  - Both endpoints are infrastructure outside `/api/v1`: no token, no tenant, no manifest entry, hidden from the description, and `Cache-Control: no-store`.\n- **The localization resources operation** (`localizationResourcesGet`, hub `spec/localization.md` section 6). It is registered only when the localization module is installed. A condition reads the manifests themselves, so it creates no bean early.\n  - `GET /api/v1/localization/resources/{culture}` answers the resolved culture and every message with the fallback applied. `cs-CZ` resolves to `cs`, and an unsupported culture to the deployment default.\n  - The response carries `Content-Language`, an `ETag` (a hash of the messages), `Cache-Control: public, max-age=300`, and `304` for a matching `If-None-Match`.\n  - A malformed culture is `400 Eolent.Validation` with an item for the parameter `culture`. The operation is public.\n- **`OwnTokenIssuer`:** HS256 tokens with the claims the kernel reads (`sub`, `tenant_id`, `principal_type` and `on_behalf_of` for an agent), signed with `eolent.jwt.secret`. It is for an application that signs its users in itself, and for development and conformance runs. It becomes a bean when the secret is set.\n\n## Tests\n\n`PlatformTest` on the secured test application:\n- health without a token, and `no-store`\n- the resources operation: Czech with a region, `304`, the fallback to `en`, and `400` for a malformed culture\n- a token from `OwnTokenIssuer` accepted by the application's own checks\n\nThe hub's localization manifest is on the test classpath. `./gradlew build checkLicense` passes locally.",
+    "sourceBranch": "feat/k3d-platform",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "web/platform/Health.kt",
+      "startLine": 88,
+      "endLine": 106,
+      "severity": "warning"
+    },
+    {
+      "file": "web/platform/Health.kt",
+      "startLine": 77,
+      "endLine": 82,
+      "severity": "warning"
+    }
+  ],
+  "accepted": [
+    {
+      "file": "web/platform/OwnTokenIssuer.kt",
+      "startLine": 33,
+      "endLine": 50,
+      "severity": "warning"
+    },
+    {
+      "file": "web/platform/LocalizationResources.kt",
+      "startLine": 37,
+      "endLine": 38,
+      "severity": "info"
+    }
+  ]
+}

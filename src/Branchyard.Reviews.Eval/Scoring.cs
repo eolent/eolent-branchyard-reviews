@@ -9,6 +9,9 @@ namespace Branchyard.Reviews.Eval;
 public sealed record CaseScore(string Id, string Kind, bool AnswerRead, int Found, int Extra, int Missed, int CriticalExpected, int CriticalMissed, int Dropped,
     IReadOnlyList<ReviewerFinding> ExtraFindings, IReadOnlyList<ExpectedFinding> MissedFindings)
 {
+    /// <summary>Kept findings that match an accepted one: real problems, but not among those the case looks for.</summary>
+    public int Accepted { get; init; }
+
     /// <summary>What the reviewer used on this case, when it reports it (a model does; recorded answers do not).</summary>
     public Branchyard.Reviews.Worker.Usage? Usage { get; init; }
 
@@ -21,6 +24,9 @@ public sealed record EvalTotals(int Cases, int Found, int Extra, int Missed, int
 {
     /// <summary>The tokens the reviewer used over all cases (input, cached input included, and output).</summary>
     public long InputTokens { get; init; }
+
+    /// <summary>Findings that matched an accepted one; they count neither way.</summary>
+    public int Accepted { get; init; }
 
     /// <summary>The output tokens over all cases.</summary>
     public long OutputTokens { get; init; }
@@ -47,6 +53,7 @@ public sealed record EvalTotals(int Cases, int Found, int Extra, int Missed, int
         return new EvalTotals(scores.Count, scores.Sum(static s => s.Found), scores.Sum(static s => s.Extra), scores.Sum(static s => s.Missed),
             scores.Sum(static s => s.CriticalExpected), scores.Sum(static s => s.CriticalMissed), scores.Count(static s => !s.AnswerRead))
         {
+            Accepted = scores.Sum(static s => s.Accepted),
             InputTokens = scores.Sum(static s => (long)(s.Usage?.InputTokens ?? 0)),
             OutputTokens = scores.Sum(static s => (long)(s.Usage?.OutputTokens ?? 0)),
             CostUsd = scores.Any(static s => s.Usage?.CostUsd is not null) ? scores.Sum(static s => s.Usage?.CostUsd ?? 0m) : null,
@@ -57,7 +64,7 @@ public sealed record EvalTotals(int Cases, int Found, int Extra, int Missed, int
 /// <summary>
 /// The scoring of one answer against a case. A finding matches an expected one when it names the same file, its lines overlap the expected lines widened by <see cref="LineTolerance"/>
 /// (a finding without lines matches on the file alone) and, when the expected finding has a type, it has the same type. Each expected finding is matched at most once; a finding that matches
-/// none (a second finding of the same problem too) is extra. Severity is reported but not required to match: the bar asks that a critical bug is found, not how it is graded.
+/// none (a second finding of the same problem too) is extra, unless it matches an accepted one. Severity is reported but not required to match: the bar asks that a critical bug is found, not how it is graded.
 /// </summary>
 public static class Scoring
 {
@@ -71,10 +78,15 @@ public static class Scoring
         ArgumentNullException.ThrowIfNull(kept);
         var open = evalCase.File.Expected.ToList();
         var extra = new List<ReviewerFinding>();
+        var accepted = 0;
         foreach (var finding in kept)
         {
             var match = open.FirstOrDefault(e => Matches(finding, e));
-            if (match is null)
+            if (match is null && evalCase.File.Accepted.Any(a => Matches(finding, a)))
+            {
+                accepted++;
+            }
+            else if (match is null)
             {
                 extra.Add(finding);
             }
@@ -85,8 +97,9 @@ public static class Scoring
         }
 
         var critical = evalCase.File.Expected.Count(static e => IsCritical(e));
-        return new CaseScore(evalCase.Id, evalCase.File.Kind, AnswerRead: true, kept.Count - extra.Count, extra.Count, open.Count, critical, open.Count(static e => IsCritical(e)), dropped,
-            extra, open);
+        return new CaseScore(evalCase.Id, evalCase.File.Kind, AnswerRead: true, kept.Count - extra.Count - accepted, extra.Count, open.Count, critical, open.Count(static e => IsCritical(e)), dropped,
+            extra, open)
+        { Accepted = accepted };
     }
 
     /// <summary>The score of a case whose answer could not be read: every expected finding is missed.</summary>
@@ -109,6 +122,11 @@ public static class Scoring
         }
 
         if (expected.Type is { } type && !string.Equals(finding.Type?.Trim(), type, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (expected.Mentions is { } words && !words.Any(w => $"{finding.Title}\n{finding.Comment}".Contains(w, StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }

@@ -1,0 +1,19 @@
+{
+  "kind": "clean",
+  "about": "The final version of a merged change; its review found nothing.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 182,
+    "base": "724aca7c2b48efb01d55aaac620c9538eb082af0",
+    "head": "e9f87982459343d1e8bb8d82d5f34f1f47fb829a"
+  },
+  "pullRequest": {
+    "title": "Line a Toolbar up by the control when it holds a field (L1b, part 2)",
+    "description": "Second half of step L1b of the list page plan (`docs/plans/list-page.md`, decision 6).\n\n**Problem:** `Toolbar` is a flex row with `items-end`, so a `FormField` with a help text under its input is lifted by that text: its label sits higher than the others (seen in a list screen built outside this repository).\n\n**Change:** when the row holds a `FormField` (it carries `data-form-field`), the toolbar aligns its items at the top and gives every item that is not a field a top margin of one label (`mt-5`: the label's `text-sm leading-none` plus the field's `gap-1.5`). Labels share one line, controls and the buttons beside them the next, help and error texts hang below. A toolbar without a field keeps `items-end` and is unchanged.\n\nThe plan described a shared-row subgrid; the same result with flex wrap is simpler, keeps wrapping on narrow screens, and needs no context between `Toolbar` and `FormField`. I'll note that in the plan with the next plan edit.\n\n- Contract change: `@eolent/ui` README (`Toolbar`), a contract test (a field in a toolbar keeps label, control and help text in order and linked by id), and `tests/plain-ui` (the same rule with `:has(> .plain-field)`).\n- Checked that Tailwind generates both selectors (`:has( > [data-form-field])` and `… > :not([data-form-field])`) and rendered a toolbar with and without a help text in a browser: labels, controls and buttons line up in both.\n- **No screenshot should move:** no screen of this repository, the sample or the generated screens puts a `FormField` in a `Toolbar` today. The screenshot of a toolbar with a help text comes with `ListPage` (L1c), whose sample page will have one.\n\n`pnpm check` passes locally (697 tests).",
+    "sourceBranch": "feat/l1b-toolbar-align",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [],
+  "accepted": []
+}

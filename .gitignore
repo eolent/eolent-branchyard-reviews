@@ -9,3 +9,6 @@ artifacts/
 deploy/.env
 deploy/backups/
 deploy/key-backups/
+
+# The checkouts the evaluation makes of real pull requests.
+eval/.cache/

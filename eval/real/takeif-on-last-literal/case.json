@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "takeIf applies to the last string only, so the function never answers null and every release refuses the option.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 74,
+    "base": "a813e6181f244c45d5addbbf66848b0b546b9f05",
+    "head": "845a4329a0e7ba0ce8fef021f0a462c4bf75be79"
+  },
+  "pullRequest": {
+    "title": "CLI: eolent web add --auth proxy (X5)",
+    "description": "Part of X5 of the external auth plan: the Kotlin command line's option for an application behind your own proxy, which signs people in and adds the token. The guide is eolent/eolent#119, the web template's proxy variant eolent/eolent-react#147, and the .NET side eolent/eolent-dotnet#245.\n\n**What changes**\n- `eolent web add --auth proxy` and the MCP tool `new_application` with `auth: proxy` pass it to `@eolent/web add`. On this stack the host is always one that verifies an issuer's tokens, so only the web project changes.\n- The next step says to set `EOLENT_JWT_ISSUER_URI` and `EOLENT_JWT_AUDIENCE` to the proxy's issuer and audience and to put the proxy in front.\n- The deployment kit passes `WEB_LOGIN_URL` and `WEB_LOGOUT_URL` from `deploy/.env` to the web image as `VITE_LOGIN_URL` / `VITE_LOGOUT_URL`. Empty means `/login` and `/logout`; the template treats an empty value as unset.\n- This stack's description of the MCP `auth` input names `proxy`. Descriptions are not binding, so the `tools.v1.json` copy stays at the pinned hub.\n- Usage text, and a test: `web add --auth proxy` asks for the proxy variant and names the issuer; another value is a usage error.\n\n**Release ordering**\n- `--auth proxy` with a web project needs `@eolent/web` 0.2.0-alpha.7 or later (eolent/eolent-react#147). With an older one, and no `EOLENT_WEB_PACKAGE`, the command refuses it before anything is written and says what to change. So this can merge before the kit release, and the option works once the pin moves to that release.\n\nChecked locally: `:cli:eolent-cli:check` (tests, ktlint, detekt).",
+    "sourceBranch": "feat/cli-auth-proxy",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "cli/WebProject.kt",
+      "startLine": 218,
+      "endLine": 224,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

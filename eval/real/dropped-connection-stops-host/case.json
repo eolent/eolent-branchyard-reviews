@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "Writing the answer is outside the try, so a client that drops the connection stops the background service and with it the host.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 222,
+    "base": "8c37f44378deee7e746f6cd3171b9d0db75bdc2c",
+    "head": "83d59c50b0932122a544e26eadbf53f1346115dc"
+  },
+  "pullRequest": {
+    "title": "Conformance sample: claim groups, and run the external grants category",
+    "description": "The hub's suite now has the two optional categories of ADR 0016 (eolent/eolent#102). This makes the minimal sample claim them, the same way as eolent/eolent-kotlin#69.\n\n**Assignments from groups** (in the existing conformance run)\n- `EOLENT_GROUP_TOKENS_PORT` starts a loopback `HttpListener` at `/group-tokens/` (`GroupTokens.cs`). It is the suite's `EOLENT_GROUP_TOKEN_URL` and stays outside the API, its description and the golden file.\n- Its tokens are those of the sample's test identity provider (`ProviderTokens`): signed with the test issuer's key under issuer `urn:eolent:conformance-provider`, with a verified `<subject>@<slug>.example`. `PostConfigure<JwtBearerOptions>` accepts both issuers. `Identity:AutoProvision` creates those people per tenant.\n- A subject that is a principal id gets a test issuer token. That is how the seeded hand member signs in.\n- `Development.IdentitySettings` maps `conformance-readers` to `seed:hand-member@alpha.example` and `conformance-admins` to `@administrator`. `EnsureTenantsAsync` adds tenant gamma, whose only administrator comes from groups.\n- The fixtures leave out `groups.host`: the sample's fixture host principals live in memory, not in the identity module. The Kotlin sample covers the host part.\n\n**External grants** (a second run in the same job)\n- `EOLENT_SAMPLE_PERMISSION_SERVICE` points `Identity:ExternalGrants` at the hub's `conformance/permission-service`, makes tenant A's user administrator, and shortens the permission cache to 5 s.\n- `FixtureGrants` now wraps the module's `ExternalGrantStore` when the source is on, instead of always `IdentityGrantStore`.\n- CI restarts the sample that way and runs `external-grants.test.mjs` alone, with `conformance-fixtures-external.json`.\n\n`HUB_REF` of the conformance job moves to e60f598.\n\nChecked locally on PostgreSQL 18:\n- the whole suite with groups: 52 pass, 0 fail, 10 skipped (the 2 host tests among them);\n- the external grants run: 5 of 5;\n- `dotnet format --verify-no-changes` and the Release build pass.",
+    "sourceBranch": "conformance/groups-external-grants",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "samples/minimal/Eolent.Samples.Minimal/GroupTokens.cs",
+      "startLine": 134,
+      "endLine": 138,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

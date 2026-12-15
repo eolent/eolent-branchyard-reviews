@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "A one-time step that nothing waits for and that fails is ignored in the stack state, so the environment shows as running.",
+  "source": {
+    "repository": "eolent/eolent-branchyard",
+    "pullRequest": 32,
+    "base": "8e4fb4b03f0af53dc554eeae656e65f26577c5aa",
+    "head": "978659a5651e722fc2e2d0f781853a3e33ccee3c"
+  },
+  "pullRequest": {
+    "title": "Environments: a finished one-time step no longer makes an environment degraded",
+    "description": "Every environment whose template has a one-time step (a migration or a seed) showed as **degraded** while it worked. Komodo counts a stack whose containers are partly running and partly exited as `unhealthy`, and `KomodoEngine.StateOf` maps `unhealthy` to degraded. A finished one-time step is an exited container.\n\nKomodo's stack config has `ignore_services` for exactly this case: its documentation gives an exited init service as the example. The change:\n- `EngineDeployment` gets `OneTimeServices`: the worker fills it with the template's `IsOneTime` components;\n- `KomodoEngine` sends them as the Stack's `ignore_services`, so they are left out of the stack's state.\n\nA failing one-time step still fails the deployment, as before. Existing environments pick this up at their next deployment.\n\nTests: `KomodoEngineTests` checks the field on the created stack. The PRD state table and the journal (\"Fix: every environment with a one-time step showed as degraded\") are updated.\n\nChecked on a running installation: an environment with three one-time steps showed degraded; with the same setting applied to its stack it shows running.",
+    "sourceBranch": "fix/once-steps-not-degraded",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Branchyard.Environments/Branchyard.Environments.Infrastructure/Komodo/KomodoEngine.cs",
+      "startLine": 146,
+      "endLine": 149,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

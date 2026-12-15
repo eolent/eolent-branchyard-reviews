@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "The whole number rule accepts a leading plus that the conversion before sending does not, so the value is sent as text.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 68,
+    "base": "52540418d7ffadf68eac45808eb3757e04cf6e92",
+    "head": "b876a0091af427cb1ca638a39777cc84d31325a5"
+  },
+  "pullRequest": {
+    "title": "GL2d (kit): client-side validation of forms",
+    "description": "GL2d of `docs/plans/ui-gaps.md`, the kit part. The generator part (the rules written into the generated screens from the `--field` declarations) follows in eolent-dotnet.\n\n- `validateValues(specs, values, t)`: required, longest text (characters, not code units), whole number, number (a comma is allowed), e-mail address, identifier (`format: \"guid\"`); an empty optional field is fine; checkbox, select and date have no rule. The backend stays the authority.\n- `useValidation(specs)`: `check` on submit (nothing is sent while a rule is broken), `edit` re-checks only a field that is already marked (so its message goes away when it is right and no new message appears under a field the person has not been refused for), `clear`. Passed to `Fields`, the first refused field takes the focus as for a backend refusal, which still wins.\n- **Deviation from the plan, decided here:** no validation on blur. A message that appears on blur would move the focus (the first refused field takes it) away from the field the person tabbed to; submit plus live clearing is the behaviour that keeps focus where the person is.\n- Texts `shell.validation.*` and `shellMessagesCs` (Czech for the session, the person's menu and the validation); a test that every Czech key has an English one with the same arguments and that every session, user and validation text has Czech.",
+    "sourceBranch": "gl2d-validation",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/shell/src/forms.tsx",
+      "startLine": 193,
+      "endLine": 193,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

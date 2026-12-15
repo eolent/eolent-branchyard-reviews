@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "Reading the tenants is not guarded, so an unreadable list stops the host although a seed failure is meant not to.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 247,
+    "base": "b7e215e5774cdeac4817bb3549ebde5742e05521",
+    "head": "b7eba30e8ae3566d71f48d9022ffe2bf9ec05216"
+  },
+  "pullRequest": {
+    "title": "S2: starting data for every tenant (ITenantSeed)",
+    "description": "The kernel hook S2's lookup entity needs. Identity seeds its own rows by hand.\n\n- **Kernel** (`Eolent.Kernel.Tenants`): `ITenantSeed`, an idempotent \"ensure\", registered with `services.AddEolentTenantSeed<TSeed>()` (registering twice registers once).\n  - `TenantSeeder` runs every seed for one tenant, each in a DI scope of its own, with the tenant set and the system as the actor (`x-component: tenant-seed`). One failing seed does not stop the others; the first failure is thrown afterwards.\n  - `TenantSeedStartup` (a hosted service, so after the migrations) runs it for every tenant there is: the built-in tenant of a single deployment, or every active tenant from `IActiveTenantList` in a multi one. A module added to an application that already has tenants seeds them at the next start. A failure is logged per tenant and does not stop the host.\n- **Tenants module**: `TenantSeedSubscriber` runs the seeds for a new tenant from `tenants.tenant.created`, with the outbox's retries. Without seeds it does nothing.\n- Tests: `TenantSeedTests` (kernel) and `TenantSeedSubscriberTests` (tenants). `AGENTS.md` describes it under Tenancy.\n\nThe next pull request generates a lookup entity whose module seeds its starting rows through it.",
+    "sourceBranch": "s2/tenant-seeds",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Eolent.Kernel/Tenants/TenantSeeds.cs",
+      "startLine": 105,
+      "endLine": 112,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

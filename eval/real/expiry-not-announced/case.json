@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "Nothing happens when the token expires, so subscribers are not told and the page keeps showing the person.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 82,
+    "base": "a2844ea9b8271605d47ce75e37826849336a7bb6",
+    "head": "592bb62a5e8ee1d7b8439da2ece243bddcb1247f"
+  },
+  "pullRequest": {
+    "title": "@eolent/core/password: a session for a host that issues its own tokens (#79)",
+    "description": "Step 3 of `docs/plans/agent-web-gaps.md` (F18): the kit had no sign-in for a host that issues its own token from a password form, so an agent wrote about ninety lines of generic session code.\n\n`createPasswordSession({ login, storage?, storageKey?, now? })` returns an `AuthSession` with `logIn(credentials)`. The application supplies one function, its call to its host (`login` returns `{ token, user, expiresAt? }` or rejects with the error the form shows); the session keeps the token and the user in `sessionStorage`, restores them after a reload, drops the token at its expiry (`expiresAt`, else the JWT's `exp`) and reports `hasEnded()`, and implements `invalidate`, `signOut` and `subscribe`. The rules the plan settled: a token with no known expiry never ends by time (only `signOut` or `invalidate` end it); a failed `login` rejects and leaves the current session as it was; a throwing or missing storage leaves the session in memory; a restored token past its expiry is dropped at once and counts as an ended session; a stored value that is not a session is ignored. The warning that the token is readable by any script in the page, and that there is no renewal, refresh token or revocation, is in the first paragraph of the README section and in the doc comment.\n\nNew entry point `@eolent/core/password` (exports and `publishConfig`), 17 tests, the README section with a sign-in recipe, and the API bullets the coverage test requires. No dependency.\n\nAll five steps of the plan are merged with this one (eolent-react#80, #81, eolent-dotnet#130, #131, #132). Closes #79.",
+    "sourceBranch": "react79-password",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/core/src/password/index.ts",
+      "startLine": 135,
+      "endLine": 142,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

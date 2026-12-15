@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -35,7 +34,7 @@ public static class Program
             return 2;
         }
 
-        var cases = EvalCases.Load(options.Cases).Where(c => options.Case is null || c.Id == options.Case).ToList();
+        var cases = EvalCases.Load(options.Cases, options.Case, new SourceCheckouts(options.Cache));
         if (cases.Count == 0)
         {
             await Console.Error.WriteLineAsync($"No case {options.Case} in {options.Cases}.").ConfigureAwait(false);
@@ -75,7 +74,7 @@ public static class Program
             reviewer = recorded;
         }
 
-        var scores = await new EvalRunner(reviewer, options.MinConfidence / 100m).RunAsync(cases, CancellationToken.None).ConfigureAwait(false);
+        var scores = await new EvalRunner(reviewer, options.MinConfidence / 100m, parallel: options.Parallel).RunAsync(cases, CancellationToken.None).ConfigureAwait(false);
         var totals = EvalTotals.Of(scores);
         Console.Write(Report.Text(reviewer.Name, scores, totals));
         if (options.Report is { } file)
@@ -87,10 +86,10 @@ public static class Program
     }
 
     private sealed record Options(string Cases, string? Answers, string? Case, int MinConfidence, string? Report, bool Prompt, string? Model = null, string Effort = "high",
-        string? SaveAnswers = null)
+        string? SaveAnswers = null, string Cache = "eval/.cache", int Parallel = 1)
     {
         public const string Usage = "Usage: Branchyard.Reviews.Eval [--cases eval/cases] (--answers <folder> | --model <id> [--effort high] [--save-answers <folder>] | --prompt <case>)"
-            + " [--case <id>] [--min-confidence 80] [--report <file.json>]";
+            + " [--case <id>] [--min-confidence 80] [--parallel 1] [--cache eval/.cache] [--report <file.json>]";
 
         private static readonly string[] Efforts = ["low", "medium", "high", "xhigh", "max"];
 
@@ -107,6 +106,12 @@ public static class Program
                     "--case" => o with { Case = Next() },
                     "--prompt" => o with { Case = Next(), Prompt = true },
                     "--report" => o with { Report = Next() },
+                    "--cache" => o with { Cache = Next() },
+                    "--parallel" => o with
+                    {
+                        Parallel = int.TryParse(Next(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= 16 ? n
+                            : throw new ArgumentException("--parallel is a whole number from 1 to 16."),
+                    },
                     "--model" => o with { Model = Next() },
                     "--save-answers" => o with { SaveAnswers = Next() },
                     "--effort" => o with { Effort = Array.IndexOf(Efforts, Next()) is var e and >= 0 ? Efforts[e] : throw new ArgumentException("--effort is low, medium, high, xhigh or max.") },
@@ -142,11 +147,11 @@ public static class Report
         ArgumentNullException.ThrowIfNull(totals);
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"Reviewer: {reviewer}\n\n");
-        text.Append(CultureInfo.InvariantCulture, $"{"case",-32} {"kind",-14} found extra missed dropped\n");
+        text.Append(CultureInfo.InvariantCulture, $"{"case",-32} {"kind",-14} found extra missed dropped accepted\n");
         foreach (var s in scores)
         {
             var note = s.AnswerRead ? string.Empty : $"  (no readable answer: {s.Failure ?? "no answer"})";
-            text.Append(CultureInfo.InvariantCulture, $"{s.Id,-32} {s.Kind,-14} {s.Found,5} {s.Extra,5} {s.Missed,6} {s.Dropped,7}{note}\n");
+            text.Append(CultureInfo.InvariantCulture, $"{s.Id,-32} {s.Kind,-14} {s.Found,5} {s.Extra,5} {s.Missed,6} {s.Dropped,7} {s.Accepted,8}{note}\n");
             foreach (var m in s.MissedFindings)
             {
                 text.Append(CultureInfo.InvariantCulture, $"    missed  [{m.Severity}] {m.File}:{m.StartLine}-{m.EndLine}{(m.Type is null ? string.Empty : " " + m.Type)}\n");
@@ -184,6 +189,7 @@ public static class Report
                 totals.Found,
                 totals.Extra,
                 totals.Missed,
+                totals.Accepted,
                 totals.CriticalExpected,
                 totals.CriticalMissed,
                 totals.Unreadable,

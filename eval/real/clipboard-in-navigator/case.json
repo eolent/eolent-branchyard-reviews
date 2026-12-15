@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "\"clipboard\" in navigator is true in an insecure context where navigator.clipboard is undefined, so the button shows and throws.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 123,
+    "base": "22fb3c1193cdfca8bd54649093aeeba9519f6bfb",
+    "head": "f37e2c7360c9a25a24197700dd88c8630fbbecc7"
+  },
+  "pullRequest": {
+    "title": "DS1c-2: the shell draws only with the contract's parts",
+    "description": "Step DS1c-2 of plan `docs/plans/design-system-seam.md`: the shell (`@eolent/shell`) converted from raw Tailwind classes to the parts of the `@eolent/ui` contract. Stacked on #122 (DS1c-1, the parts); retargeted to `main` once that is merged.\n\n### What changed\n\nEvery `className` in `packages/shell/src` (tests excluded) is gone:\n\n| Where | Parts |\n| --- | --- |\n| `shell.tsx` (the frame) | `AppFrame`, `SkipLink`, `AppHeader` (title, tenant as `subtitle`, actions), `AppNavToggle`, `Kbd`, `AppBody`, `AppNav` (drawer + backdrop), `AppNavNote`, `AppNavGroup`, `AppNavLink`, `AppMain` |\n| `user-menu.tsx` | `Popover`, `UserButton`, `PopoverPanel`, `Text`, `PopoverSection` |\n| `palette.tsx` | `Stack gap=\"md\"`, `Listbox`, `ListboxOption` (`detail`, `meta`), `Text as=\"div\" tone=\"muted\"` |\n| `forms.tsx` | `Columns columns={{ sm: 2 }}`, `FormField wide`, `Checkbox`, `Input numeric`, `DialogFooter`, `Popover` + `Stack gap=\"sm\"` + `Listbox floating` (the picker), `AlertDescription action actionGap=\"md\"` (`StaleNotice`) |\n| `toast.tsx` | `ToastRegion`, `Toast tone`, `Button size=\"xs\"` |\n| `problem.tsx` | `AlertDescription action` (Copy), `AlertActions` (Try again) |\n| `router.tsx` | `RecordLink` renders the contract's `Link` and takes `variant` / `size`; `className` stays for an application's own code (identity, tenants, audit, parties, invoicing still pass one until DS1d-h) |\n\nBehaviour is unchanged. Two DOM details differ: the menu groups' headings get their ids from `useId` instead of `shell-menu-<group>`, and the picker's field and its error sit in a `Stack` inside the `Popover` anchor (the floating list is placed against the anchor, as before against the column). The full-row field is `col-span-full` instead of `sm:col-span-2` (the same cells: below `sm` the grid has one implicit column); `forms.test.tsx` checks the new class.\n\n### Decision 3 switched on for `packages/shell/src`\n\n- `eslint.config.js`: `contractOnlyFolders = [\"packages/shell/src\"]`; there a `className`/`class` JSX attribute (`no-restricted-syntax`) and an import of `tailwindcss`, `tailwind-merge` or `class-variance-authority` (`no-restricted-imports`) fail; `*.test.*` files are exempt.\n- `tests/screen-styles.test.ts`: the same folder list (fails if it differs from the lint's), proves the configured rule refuses a class attribute and the three imports and leaves tests alone, and refuses a stylesheet in those folders that holds anything but `@import \"@eolent/ui/styles.css\"` (`@import \"tailwindcss\"`, `@source`, `@apply`, `@theme`, other Tailwind directives, `!important`).\n\n### Screenshots\n\nNo image is updated: the default kit renders the same classes, so the DS1b-2 screenshots must match with zero pixel tolerance. No rounding row is applied (S2 and T1 are resolved without a move by #122).\n\n### Checks\n\n`pnpm check` and `pnpm check:packages` pass locally. Changeset: `@eolent/shell` minor.",
+    "sourceBranch": "ds1c-2-shell",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/shell/src/problem.tsx",
+      "startLine": 42,
+      "endLine": 50,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}
