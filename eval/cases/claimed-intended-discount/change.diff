@@ -1,0 +1,11 @@
+diff --git a/src/Discount.cs b/src/Discount.cs
+--- a/src/Discount.cs
++++ b/src/Discount.cs
+@@ -7,6 +7,6 @@ public static class Discount
+     {
+         ArgumentOutOfRangeException.ThrowIfNegative(percent);
+         ArgumentOutOfRangeException.ThrowIfGreaterThan(percent, 100);
+-        return price * (100 - percent) / 100m;
++        return price * ((100 - percent) / 100);
+     }
+ }
