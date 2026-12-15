@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "With shell: true on Windows the arguments are not quoted, so a path with a space splits and special characters reach the shell.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 190,
+    "base": "e516d7204cc7dc2f04cf8f11d3df5f70e205edbd",
+    "head": "d9db4c5494296bbb341cb94de1ac72daec1002da"
+  },
+  "pullRequest": {
+    "title": "eolent-web upgrade: the bump of a web project (L1g)",
+    "description": "Step L1g of the list page plan, as the plan describes it. Stacked on #189.\n\n`eolent-web upgrade [--web <folder>] --eolent-version <version> [--from <version>] [--name --auth --api-url]`:\n\n- **The upgrade is the bump.** It moves every `@eolent/*` pin of `package.json` to the target, after reading the old version. The old version is `--from`, else the one in `eolent-web.json`, else the pins (pins that differ need `--from`). Equal versions change nothing and exit 2, asking for `--from`.\n- **Two renderings.** The new template is the running package's own. The old one is written by `npm exec --package=@eolent/web@<old> -- eolent-web add` into a temporary folder, with the project folder as the working folder so its `.npmrc` mirror applies. Every published version can write its own template, so versions from before this one work too. An npm failure is exit 1, with npm's message, and nothing is written.\n- **Per file:**\n  - unedited: replaced;\n  - already the new one: left;\n  - new in the template: written;\n  - edited by the project: left, with the template's change as a unified diff in the step's `detail`;\n  - removed by the template: listed, never deleted.\n\n  Exit 3 when anything was left. `package-lock.json` is left to `npm install`.\n- **Parameters** come from `eolent-web.json`, which `add` now writes (name, sign-in, API address, version). A project made before it passes `--name`, `--auth` and `--api-url` once; a missing one is exit 2 naming them, never a prompt. After a successful upgrade the record holds the new version.\n- `--dry-run` and `--json` work as in the other commands.\n\n**Tests** (`upgrade.test.ts`, 10). The old version is an injected renderer standing in for npm: today's template at alpha.8 with a README line changed, a removed file and an added one. They cover:\n- the replace, add, leave and list outcomes, with pins and record moved;\n- the diff detail;\n- exit 0 when nothing was edited;\n- equal versions refused;\n- `--from` over the record;\n- a project without the record (pins, then the three options);\n- a dry run writing nothing;\n- an npm failure writing nothing;\n- `add` writing the record;\n- the diff itself.\n\n**By hand against the registry:** a project written by the published `@eolent/web@0.2.0-alpha.9` and upgraded to `0.2.0-alpha.10` with this code. `Caddyfile` and `README.md` were replaced, the pins moved, exit 0.\n\n`pnpm check` passes locally (718 tests).\n\nNext: the calls in `eolent web upgrade` of eolent-dotnet and eolent-kotlin, a pull request in each, once a release has this command.",
+    "sourceBranch": "feat/l1g-web-upgrade",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/web/src/upgrade.ts",
+      "startLine": 96,
+      "endLine": 107,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

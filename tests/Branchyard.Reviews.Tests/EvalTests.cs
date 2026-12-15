@@ -170,10 +170,45 @@ public sealed class EvalTests : IDisposable
     [InlineData(0, 0, true)]
     public void D6_precision_is_compared_unrounded(int found, int extra, bool meets)
     {
-        var totals = new EvalTotals(1, found, extra, 0, 0, 0, 0);
+        var totals = new EvalTotals(1, found, extra, 0, 0, 0, 0) { FoundAsFinding = found, Findings = found + extra, FindingsRight = found };
 
         Assert.Equal(meets, totals.MeetsBar);
         Assert.Equal(found + extra == 0 ? 1m : 0.8m, totals.Precision);
+    }
+
+    [Theory]
+    [InlineData(6, 4, 0, 0, true)]
+    [InlineData(5, 4, 0, 0, false)] // under 60 % of the known bugs reported
+    [InlineData(6, 3, 0, 0, false)] // under 40 % among the findings
+    [InlineData(0, 0, 0, 0, false)] // a silent reviewer
+    [InlineData(10, 10, 6, 5, true)]
+    [InlineData(10, 10, 7, 7, false)] // more than 3 minor points per pull request
+    [InlineData(10, 10, 5, 3, false)] // under 80 % of the minor points right
+    public void D6_asks_for_the_known_bugs_and_for_few_and_right_minor_points(int found, int asFinding, int minor, int minorRight, bool meets)
+    {
+        var totals = new EvalTotals(2, found, 0, 10 - found, 0, 0, 0)
+        {
+            FoundAsFinding = asFinding,
+            Findings = asFinding,
+            FindingsRight = asFinding,
+            MinorPoints = minor,
+            MinorRight = minorRight,
+        };
+
+        Assert.Equal((meets, meets ? 0 : 1, false), (totals.MeetsBar, Math.Min(1, totals.Failures.Count), totals.EnoughBugs));
+    }
+
+    [Fact]
+    public void D6_a_critical_bug_reported_as_a_minor_point_is_missed_and_an_accepted_remark_is_right()
+    {
+        var c = Cases.First(static c => c.File.Expected is [{ Severity: "critical" }]);
+        c = c with { File = c.File with { Accepted = [new ExpectedFinding("other.cs", 1, 1, "info")] } };
+        var e = c.File.Expected[0];
+
+        var score = Scoring.Score(c, [Finding(e.File, e.StartLine, e.EndLine) with { Severity = "info" }, Finding("other.cs", 1, 1), Finding("wrong.cs", 1, 1)], 0);
+
+        Assert.Equal((1, 0, 1, 1), (score.Found, score.FoundAsFinding, score.CriticalMissed, score.Extra));
+        Assert.Equal((2, 1, 1, 1), (score.Findings, score.FindingsRight, score.MinorPoints, score.MinorRight));
     }
 
     [Fact]
@@ -275,6 +310,8 @@ public sealed class EvalTests : IDisposable
         Assert.Throws<DirectoryNotFoundException>(() => new RecordedReviewer(Path.Combine(_answers, "mistyped")));
         Assert.Equal(2, await Program.Main(["--answers", _answers, "--model", "claude-sonnet-5-5"]));
         Assert.Equal(2, await Program.Main(["--model", "claude-sonnet-5-5", "--effort", "extreme"]));
+        Assert.Equal(2, await Program.Main(["--answers", _answers, "--recheck", _answers]));
+        Assert.Equal(2, await Program.Main(["--cases", CasesFolder, "--case", c.Id, "--model", "claude-sonnet-5-5", "--recheck", _answers]));
     }
 
     [Fact]
@@ -302,6 +339,11 @@ public sealed class EvalTests : IDisposable
         Assert.Equal((1100L, 0.003m, true), (totals.InputTokens + totals.OutputTokens, totals.CostUsd, totals.MeetsBar));
         Assert.Contains("A rename.", await File.ReadAllTextAsync(Path.Combine(saved, c.Id + ".json")), StringComparison.Ordinal);
         Assert.True(EvalTotals.Of(again).MeetsBar);
+        Assert.Empty(ModelReviewer.Missing(saved, [c]));
+        Assert.Equal([c.Id], ModelReviewer.Missing(_answers, [c]));
+        var rechecked = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions(), recheck: saved)).RunAsync([c], CancellationToken.None);
+        Assert.True(Assert.Single(rechecked).AnswerRead);
+        Assert.Single(api.Requests); // no candidates, so the recheck asked nothing
         Assert.Contains("cost 0.00 USD", Report.Text("m", scores, totals), StringComparison.Ordinal);
     }
 

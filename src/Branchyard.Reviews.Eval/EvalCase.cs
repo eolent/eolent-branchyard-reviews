@@ -20,7 +20,7 @@ public sealed record CasePullRequest(string Title, string? Description, string S
 /// <summary>What a case's <c>case.json</c> holds.</summary>
 public sealed record CaseFile(string Kind, string About, CasePullRequest PullRequest, int? TruncateDiffAfterLines, IReadOnlyList<ExpectedFinding> Expected)
 {
-    /// <summary>Real problems a review may also report: matching one is neither found nor extra. A real pull request has them (nobody knows all its problems); a made-up case does not.</summary>
+    /// <summary>Real problems a review may also report: matching one is right, but not a known bug. A real pull request has them (nobody knows all its problems); a made-up case does not.</summary>
     public IReadOnlyList<ExpectedFinding> Accepted { get; init; } = [];
 
     /// <summary>Where a case from a real pull request gets its code; null for a made-up case, which holds its files itself.</summary>

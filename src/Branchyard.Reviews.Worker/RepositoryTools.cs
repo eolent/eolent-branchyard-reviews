@@ -27,6 +27,9 @@ public sealed class RepositoryTools
     /// <summary>The longest answer of any tool, in characters.</summary>
     public const int MaxAnswerLength = 40_000;
 
+    /// <summary>The fewest letters and digits a quote needs to count.</summary>
+    public const int MinQuoteLength = 20;
+
     private const long MaxFileBytes = 2_000_000;
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
     private readonly string _root;
@@ -202,6 +205,43 @@ public sealed class RepositoryTools
 
         return string.Join('\n', files.Take(MaxEntries)) + (files.Count > MaxEntries ? $"\n(more than {MaxEntries} files; list a folder)" : string.Empty);
     }
+
+    /// <summary>
+    /// Whether a text file of the repository holds this quote. Only letters and digits are compared, without case, so a sentence broken over several lines of a comment is found; a quote with
+    /// fewer than <see cref="MinQuoteLength"/> of them proves nothing and is never found.
+    /// </summary>
+    public bool HasQuote(string quote)
+    {
+        var words = LettersAndDigits(quote);
+        if (words.Length < MinQuoteLength)
+        {
+            return false;
+        }
+
+        foreach (var file in Walk(_root))
+        {
+            try
+            {
+                var full = Path.Combine(_root, file);
+                if (new FileInfo(full).Length <= MaxFileBytes && !IsBinary(full) && LettersAndDigits(File.ReadAllText(full)).Contains(words, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A file that cannot be read does not hold the quote.
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a text holds the quote, compared as <see cref="HasQuote"/> does.</summary>
+    public static bool TextHasQuote(string? text, string quote) =>
+        LettersAndDigits(quote) is { Length: >= MinQuoteLength } words && LettersAndDigits(text ?? string.Empty).Contains(words, StringComparison.Ordinal);
+
+    private static string LettersAndDigits(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     private IEnumerable<string> Files(string? path)
     {

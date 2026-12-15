@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "Clear filters within the delay of the search box does not stop the pending text, which is applied afterwards.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 184,
+    "base": "ce6b5c4e0c155933c3dce5330464c6b9b3c735d9",
+    "head": "3f352550618ceddf2d6766cd6db957ac1f0f7d73"
+  },
+  "pullRequest": {
+    "title": "ListPage and useListPage; the audit log moves to it (L1c)",
+    "description": "Step L1c of the list page plan (`docs/plans/list-page.md`, decisions 2 and 3).\n\n**`ListPage` / `useListPage` in `@eolent/shell`**: one fixed layout, top to bottom:\n- the title (`h1`) with the page's `actions` beside it, and an optional `description`;\n- a toolbar with the search box (when `searchable`), the screen's own `toolbar` filters, and _Clear filters_ while a filter or search is set;\n- the list's problem with _Try again_;\n- the `DataGrid` with the column control and column filters;\n- _Load more_;\n- the open record (`detail(id, close)`), mounted afresh for each id.\n\nSort, filters, search and the open record are in the address (`useGridQuery` from L1a, `useSelectedRecord`). The search box commits after a 300 ms pause, the same as the grid's text filters, so typing doesn't reload on every key. A screen gives `load(query, signal)`, which receives `sort`, `filter`, `q` and `cursor` in the forms the client takes. `columns` can be a function of `open(id)` for a `RecordLink`'s `onSelect`. `useListPage` also returns `reload`, `selected`, `setSelected` and `grid`, for wiring page actions. It draws only with `@eolent/ui` contract parts and adds none.\n\nNew shell texts: `shell.list.search` and `shell.list.more`, in English and Czech. _Clear filters_ and _nothing matches_ reuse the existing `shell.grid.clear` and `shell.grid.noMatch`.\n\n**First screen: the audit log.** It keeps its columns, its time-range conversion inside `load`, and its entry detail. It drops its own grid labels and load-more and clear texts, now unused, for the shell's, which read the same. **Expected look: unchanged.** Same texts, same order, and the toolbar shows only while a filter is set, where the bare _Clear filters_ button used to be.\n\nTests (`list-page.test.tsx`, inside a `Shell` whose address follows its moves):\n- the layout;\n- search after the pause, written as `?q=`;\n- Clear filters empties the box;\n- sort and filter from the address passed to `load`;\n- the two empty texts;\n- a failed page with Try again;\n- opening and closing a record at `/things/<id>` with the row selected;\n- Load more with the cursor;\n- Czech labels.\n\nThe audit tests pass unchanged, except that the Czech test now gives the translator the shell's Czech texts, as an application does.\n\n`pnpm check` passes locally (707 tests). Next: L1d moves the other platform screens.",
+    "sourceBranch": "feat/l1c-list-page",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/shell/src/list-page.tsx",
+      "startLine": 88,
+      "endLine": 99,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

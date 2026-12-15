@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "\"On a day\" with no day typed shows the tree of today without saying so.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 27,
+    "base": "25e8b3027ddc2657d1d63f842dce19fb17549787",
+    "head": "64bd24da486e56035d414241a8624c9c79a76aab"
+  },
+  "pullRequest": {
+    "title": "Company hierarchy tab (step 5 of screens-follow-ups, question 31)",
+    "description": "Step 5 of docs/plans/screens-follow-ups.md.\n\n- Reporting tab on the company detail (shown only with Parties.Memberships.Read): indented list from GET /companies/{id}/hierarchy, today / on a day / whole history.\n- API spec refreshed from eolent-dotnet (asOf declared, eolent-dotnet#54).\n- Unit tests (tree order and indent, asOf queries, no tab without permission) and an e2e step.",
+    "sourceBranch": "f5-hierarchy-tab",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/parties/src/hierarchy.tsx",
+      "startLine": 59,
+      "endLine": 59,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

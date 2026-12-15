@@ -1,0 +1,38 @@
+{
+  "kind": "bug",
+  "about": "Three bugs: a claim overwrites an existing one, so two requests with one key both run; the access of a host principal in a tenant leaves out its tenant permissions; a cursor whose widget no longer matches the filter starts again from the first page.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 27,
+    "base": "16d8427fc7e066246a8c08313c33b2d2c7448cac",
+    "head": "9492e7995c33030dbceda1387e3a029ef87748f7"
+  },
+  "pullRequest": {
+    "title": "K3d-2: the conformance sample host and its CI gate",
+    "description": "Second half of K3d. It adds `samples/conformance-host` and a CI job that runs the hub's conformance suite against it.\n\n## The sample host\n\n- `samples/conformance-host` is not published and is left out of the licence check.\n  - It is a development host: its HS256 key and its seed are public.\n  - It holds the `widgets` entity of the hub's fixtures in memory, one collection per tenant:\n    - list with `filter[name]`, sorting on `name` and `createdAt`, and cursors\n    - idempotent create: `201` with `Location` and `ETag`, and a `400` item at `/name`\n    - get with `ETag`\n    - merge-patch update with a required `If-Match`\n  - It serves `GET /api/v1/me/access`.\n  - It seeds the tenants `alpha` and `beta` and the five fixture principals with their grants.\n  - It keeps an in-memory `IdempotencyStore`.\n  - Given `EOLENT_SAMPLE_TOKENS_FILE`, it writes each principal's token there, issued by `OwnTokenIssuer`.\n- `conformance-fixtures.json` claims `concurrency`, `idempotency` and `localization`. `audit` follows with the data layer (K4).\n\n## CI\n\n- **New job \"conformance (sample)\":** it builds the boot jar and starts it. It then runs `node --test conformance/tests/*.test.mjs` from the hub at `hub-ref.txt`, with `EOLENT_REQUIRE_ALL_PRINCIPALS=1`.\n- **Local result:** 39 pass, 0 fail, 3 skipped. The skipped tests are for fixed-tenant deployments.\n- **Hub-copy check:** it now also compares the two copies of the localization manifest.\n\n## Kernel changes the suite found\n\n- **Brackets in `filter[name]`:** Tomcat refused them unencoded and answered with an HTML `400`. The kernel's environment defaults now set `server.tomcat.relaxed-query-chars` to `[` and `]`. The application's own properties still win.\n- **New setting `eolent.access.host-principals-may-hold-tenant-permissions`** (off by default; same idea as eolent-dotnet's `HostPrincipalsMayHoldTenantPermissions`).\n  - It applies to tenant permissions named by a host-level role. They count while the host principal acts within the resolved tenant.\n  - A grant stored for a tenant never reaches a host principal.\n  - The fixtures' switching operator needs this to read a tenant's widgets.\n  - `EolentRequestFilter` now passes the resolved tenant for host principals.\n  - Tests: `AccessTest` (kernel) and `HostTenantPermissionsTest` (web). The existing test still shows the option off by default.\n\n## Docs\n\nAGENTS.md gains a \"conformance gate\" section.",
+    "sourceBranch": "feat/k3d-sample",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "samples/conformance/ConformanceHost.kt",
+      "startLine": 116,
+      "endLine": 122,
+      "severity": "warning"
+    },
+    {
+      "file": "samples/conformance/Widgets.kt",
+      "startLine": 165,
+      "endLine": 165,
+      "severity": "warning"
+    },
+    {
+      "file": "samples/conformance/Widgets.kt",
+      "startLine": 70,
+      "endLine": 71,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

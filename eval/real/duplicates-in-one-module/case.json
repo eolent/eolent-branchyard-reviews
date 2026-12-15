@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "A name declared twice in one module is not reported as a manifest problem and fails later in a catalog constructor with another exception.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 17,
+    "base": "1eed6715432d753b36338fff998644d378cb94c1",
+    "head": "d5f6dcc42e74a0ae40383bdc13a22d4b79c0c1cd"
+  },
+  "pullRequest": {
+    "title": "K2d-2: module set checks, dependency order and catalogs",
+    "description": "K2d-2 of the plan builds on K2d (#16) and adds `ModuleSet.of(manifests)`. It checks the manifests of one application together, orders them, and builds the application's catalogs.\n\n**Checks.** These follow eolent-dotnet's module catalog. If any check fails, every problem goes into one `ManifestException`, subject \"The module set\".\n- Each module is added only once.\n- Each dependency is installed and is not the module itself.\n- Each installed dependency has a version its range accepts. When a pre-release fails a release bound, the message suggests a pre-release bound.\n- A range that can't be parsed is refused here too, for manifests built by hand. The reader already refuses one when it reads a file.\n- No dependency cycle.\n- No two modules share a camelCase prefix (`user-admin` and `user.admin`, `spec/api-conventions.md` section 1) or a PascalCase prefix (`a-1` and `a1`).\n- No two modules declare the same of any of these:\n  - permission\n  - feature\n  - setting\n  - error code\n  - operationId\n  - method and path\n  - published event\n\n**Order.** Each module comes after the modules it depends on. Otherwise the manifests keep the order they were given in, so the result is stable.\n\n**Catalogs.**\n- `permissions` and `features` are the K2c `PermissionCatalog` and `FeatureCatalog`, filled from every installed manifest.\n- `errors` is a new `ModuleErrors`: each code maps to its one declared status. Module code throws with `errors.type(code)`, so the status it answers is the one its manifest declares.\n\n**Not in this PR.** Discovering modules on the classpath and wiring them into Spring come in K3.\n\n**Tests.**\n- The four hub examples form a valid set, and tenants is ordered before identity.\n- The order is stable.\n- One test per check, plus one that every problem is listed in a single exception.",
+    "sourceBranch": "feat/k2d2-module-set",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "kernel/modules/ModuleSet.kt",
+      "startLine": 207,
+      "endLine": 210,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

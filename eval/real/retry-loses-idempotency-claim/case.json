@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "The work runs in a new scope, so the idempotency claim of the request is not saved with it.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 100,
+    "base": "fe530ac9da6dc056223cee8da050185d5fef03c2",
+    "head": "0454ac5a9f9734b46a9de4fbf05216517195711e"
+  },
+  "pullRequest": {
+    "title": "Kernel: typed conflict and ConflictRetry for updates without a precondition (#91)",
+    "description": "Implements option 2 of the proposal in `docs/plans/kernel-unconditional-update.md` (#91), found by spike S2 of the RealWorld plan.\n\n## What changes\n- **`ConcurrencyConflictException`** (Kernel): `EfUnitOfWork` raises it for every loss against a concurrency token (a lost update and a concurrent delete). Same code, status and body as the plain `EolentException.PreconditionFailed()`, so no wire contract changes; `CheckIfMatch` keeps the plain exception, so a client's stale `If-Match` is never retried.\n- **`ConflictRetry.RunAsync` / `ConflictRetryOptions`** (Kernel.Data): runs the use case in a new DI scope per attempt, retries only the typed conflict (capped, jittered, doubling wait; default 8 attempts), and when the attempts are used up throws `EolentUnavailableException` (`503 Eolent.Unavailable`, `Retry-After`, last conflict as the cause).\n- **`.RetriesOnConflict()`** (Kernel.AspNetCore): the operation declares the 503 in its description. A native operation does not use it and keeps its 412.\n- The message of the failed-commit `InvalidOperationException` now names the way out.\n- AGENTS.md \"Optimistic concurrency\" and the plan status.\n\n## Tests\n- `ConflictRetryContract` on the in-memory provider, **PostgreSQL and SQL Server**: eight writers that all read before any commits (so the first round has exactly one winner, no flakiness) all succeed with `MaxAttempts = 8`; with one attempt exactly one wins and the rest get the 503 with the conflict as the cause; a row deleted in between is retried and the work answers 404; the tenant is the caller's in every attempt; the outbox rows of lost attempts are rolled back (real databases only: the in-memory provider has no transactions).\n- `ConflictRetryTests`: what is and is not retried (a plain 412 and other exceptions are not), a new scope per attempt, the waits, cancellation, option checks, and a domain-event handler that runs once per attempt (the cost is shown, not hidden).\n- Problem details: a lost race answers exactly like a stale `If-Match` and leaks no cause. OpenAPI: the 503 is declared for a retrying operation and the 412 for a guarded one.\n- Run locally: all non-database tests plus the PostgreSQL and SQL Server `ConflictRetry` tests (PostgreSQL six times in a row).\n\n## Not in this change (as in the plan)\n- The audit entry of a lost attempt is covered through the outbox (an audit entry is an outbox row of the same save); the contract host has no audit module.\n- No sample has an unconditional update, so the golden OpenAPI copies are unchanged.",
+    "sourceBranch": "kernel-conflict-retry",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Eolent.Kernel.Data/ConflictRetry.cs",
+      "startLine": 70,
+      "endLine": 72,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

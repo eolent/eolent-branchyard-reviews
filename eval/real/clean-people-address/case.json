@@ -1,0 +1,19 @@
+{
+  "kind": "clean",
+  "about": "The final version of a merged change; its review found nothing.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 41,
+    "base": "7bcf82a73ec69c7ee4f7301e0ae03b57d32d7e67",
+    "head": "bd9d145a556b830edf3f23042203de86fb2af1c9"
+  },
+  "pullRequest": {
+    "title": "Open people and sellers in the address (UI review B1)",
+    "description": "People and sellers get `/people/:id` and `/sellers/:id`, built on the route parameters of #32. The name is a real link, the open row is `aria-selected`. Memberships and the relationship names have no detail page, the products list toggles an inline panel: left as they are.",
+    "sourceBranch": "ui14-record-urls-people-sellers",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [],
+  "accepted": []
+}

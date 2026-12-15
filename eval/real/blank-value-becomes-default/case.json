@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "A blank text for a field of fixed values is read as null, so a create takes the default instead of refusing it.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 73,
+    "base": "a813e6181f244c45d5addbbf66848b0b546b9f05",
+    "head": "a7ac0d624e1cc2df68cb70a55d817a53ae1a3a88"
+  },
+  "pullRequest": {
+    "title": "CLI: fields of fixed values, reference filters and required references (definition v2)",
+    "description": "First part of S2 (generator gaps): a field with a few fixed values the code relies on (a workflow status).\n\n- `--field status:string:required:values=Open|InProgress|Closed:default=Open` (codes are PascalCase, string fields only, no longer than the field's length; the default is one of them).\n- The server refuses any other value with `400 Eolent.Validation` at `/status`; a create without the field takes the default.\n- Each value has a label in the module's `i18n/en.json` and `i18n/cs.json` (`Tracker.Tickets.Status.InProgress`: \"In progress\"; the Czech file starts with the English words to translate). The manifest gets its `localization` block when it has none.\n- The generated API test sends a valid value and checks the refusal and the default.\n- A field of values never names the rows: the first required free-text field does, matching `displayOf` of `@eolent/web`.\n- `modules/<module>/entities/<Entity>.json` is now `definitionVersion` 2: `values` and `default` on a field, `plural` on every reference target (from the target's definition, else from its List permission in the manifest).\n\n`react-ref.txt` points at the head of eolent/eolent-react#145 (`feat/web-definition-v2`, which reads version 2), so the web project job packs a kit that reads these definitions. It moves to the release commit once that exists. CI's generated application and web project jobs now add a status field.\n\nNot here yet (next PRs): the MCP input for values (it needs the hub's tools.v1.json), reference filters and required references, the isolation tests, the lookup entity.\n\nChecked locally: `./gradlew :cli:eolent-cli:check`, and an application generated from the staging repository with a Ticket that has two value fields builds and passes its tests on PostgreSQL.",
+    "sourceBranch": "feat/s2-definition-v2-values",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "eolent/cli/EntityDefinition.kt",
+      "startLine": 372,
+      "endLine": 381,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

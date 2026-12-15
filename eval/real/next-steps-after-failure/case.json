@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "The next steps name the web project also when creating it failed.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 78,
+    "base": "8ac6bff7bbc3e18052ccf84c5a9a6d56a461cf39",
+    "head": "be5f48ed9619443550712076eb90e92d76acc42c"
+  },
+  "pullRequest": {
+    "title": "GL1a: the web project (eolent-web template, eolent new --web, web add and sync)",
+    "description": "Part GL1a of [docs/plans/entity-add-ui.md](docs/plans/entity-add-ui.md): an application gets a web project that signs the person in, shows the shell and has a client typed from the host's API, so that generated screens (GL1b) have somewhere to live.\n\n- **`templates/eolent-web`**: Vite 8, React 19, Tailwind 4 on `@eolent/api-client|core|shell|ui`; sign-in with `createOidcSession` (authorization code + PKCE; `VITE_AUTHORITY`, `VITE_CLIENT_ID`, `VITE_SCOPE`), the access from `GET /api/v1/me/access`, the translator from the backend's localization resources, the module registry in `src/modules/index.ts` (with `// eolent:imports` and `// eolent:register` markers for the generator), the typed client from `openapi/v1.json` (`scripts/generate-api.mjs`, also the filterable properties), a smoke test. TypeScript 5.9 because `openapi-typescript` peers `^5`.\n- **CLI**: `eolent new <Name> --web` (opt-in, as the plan decided), `eolent web add`, `eolent web sync` (the host writes its description with `--openapi=<file>` and exits; then `npm run api:generate`; a missing web project or missing `npm install` is said, exit 1). 5 new tests.\n- **Template host** (`eolent-saas`): `--openapi=<file>` next to `--manifests=check`.\n- **`build/check-web-template.sh <kit tarballs>`**: generate with `--web`, build the host, install the kit from the tarballs of eolent-react (`pnpm check:packages`), `web sync`, type-check, test, build. It **passed locally** against the tarballs of eolent-react#62. It is not a job of this repository: eolent-react is private, so its CI (which already has the read token for this repository) gets the job in the next step; the script is the shared piece.\n- **`deploy/reference-idp/web-env.sh`** writes the web project's settings for the reference provider; docs in the template `AGENTS.md`, `templates/README.md` and the reference-idp README.\n\nDepends on nothing unmerged except that the proof uses the kit's forms change (eolent-react#62) once GL1b generates screens; the web project itself builds against the current kit.",
+    "sourceBranch": "gl1a",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Eolent.Cli/CliApp.cs",
+      "startLine": 177,
+      "endLine": 182,
+      "severity": "info"
+    }
+  ],
+  "accepted": []
+}

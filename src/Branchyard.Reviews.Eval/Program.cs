@@ -12,9 +12,9 @@ using Branchyard.Reviews.Worker;
 namespace Branchyard.Reviews.Eval;
 
 /// <summary>
-/// <c>dotnet run --project src/Branchyard.Reviews.Eval -- [--cases eval/cases] (--answers &lt;folder&gt; | --model &lt;id&gt; [--effort high] [--save-answers &lt;folder&gt;] | --prompt &lt;case&gt;)
+/// <c>dotnet run --project src/Branchyard.Reviews.Eval -- [--cases eval/cases] (--answers &lt;folder&gt; | --model &lt;id&gt; [--effort high] [--save-answers &lt;folder&gt;] [--recheck &lt;folder&gt;] | --prompt &lt;case&gt;)
 /// [--case &lt;id&gt;] [--min-confidence 80] [--report &lt;file.json&gt;]</c>. <c>--model</c> calls the model (it costs money) with the credentials the Anthropic SDK finds
-/// (<c>ANTHROPIC_API_KEY</c>, or a profile of <c>ant auth login</c>).
+/// (<c>ANTHROPIC_API_KEY</c>, or a profile of <c>ant auth login</c>). <c>--recheck</c> repeats only the checks, on the candidates an earlier run saved.
 /// Exit code 0 when the run meets the bar of D6, 1 when it does not, 2 for a wrong command line.
 /// </summary>
 public static class Program
@@ -51,7 +51,14 @@ public static class Program
         IEvalReviewer reviewer;
         if (options.Model is { } model)
         {
-            reviewer = new ModelReviewer(new AnthropicClient(), new ClaudeReviewerOptions(model, options.Effort), options.SaveAnswers, Console.Error);
+            // Before the first paid call: every case must have its saved candidates.
+            if (options.Recheck is { } earlier && ModelReviewer.Missing(earlier, cases) is { Count: > 0 } absent)
+            {
+                await Console.Error.WriteLineAsync($"{earlier} has no saved candidates for: {string.Join(", ", absent)}.").ConfigureAwait(false);
+                return 2;
+            }
+
+            reviewer = new ModelReviewer(new AnthropicClient(), new ClaudeReviewerOptions(model, options.Effort), options.SaveAnswers, Console.Error, options.Recheck);
         }
         else
         {
@@ -86,9 +93,9 @@ public static class Program
     }
 
     private sealed record Options(string Cases, string? Answers, string? Case, int MinConfidence, string? Report, bool Prompt, string? Model = null, string Effort = "high",
-        string? SaveAnswers = null, string Cache = "eval/.cache", int Parallel = 1)
+        string? SaveAnswers = null, string Cache = "eval/.cache", int Parallel = 1, string? Recheck = null)
     {
-        public const string Usage = "Usage: Branchyard.Reviews.Eval [--cases eval/cases] (--answers <folder> | --model <id> [--effort high] [--save-answers <folder>] | --prompt <case>)"
+        public const string Usage = "Usage: Branchyard.Reviews.Eval [--cases eval/cases] (--answers <folder> | --model <id> [--effort high] [--save-answers <folder>] [--recheck <folder>] | --prompt <case>)"
             + " [--case <id>] [--min-confidence 80] [--parallel 1] [--cache eval/.cache] [--report <file.json>]";
 
         private static readonly string[] Efforts = ["low", "medium", "high", "xhigh", "max"];
@@ -114,6 +121,7 @@ public static class Program
                     },
                     "--model" => o with { Model = Next() },
                     "--save-answers" => o with { SaveAnswers = Next() },
+                    "--recheck" => o with { Recheck = Next() },
                     "--effort" => o with { Effort = Array.IndexOf(Efforts, Next()) is var e and >= 0 ? Efforts[e] : throw new ArgumentException("--effort is low, medium, high, xhigh or max.") },
                     "--min-confidence" => o with
                     {
@@ -127,6 +135,11 @@ public static class Program
             if (o.Answers is not null && o.Model is not null)
             {
                 throw new ArgumentException("Give --answers or --model, not both.");
+            }
+
+            if (o.Recheck is not null && (o.Model is null || (o.SaveAnswers is { } save && Path.GetFullPath(save) == Path.GetFullPath(o.Recheck))))
+            {
+                throw new ArgumentException("--recheck needs --model, and another folder than --save-answers.");
             }
 
             return o.Prompt || o.Answers is not null || o.Model is not null ? o
@@ -164,15 +177,30 @@ public static class Report
         }
 
         text.Append(CultureInfo.InvariantCulture,
-            $"\nPrecision {totals.Precision:0.000}, recall {totals.Recall:0.000}; critical bugs found {totals.CriticalExpected - totals.CriticalMissed} of {totals.CriticalExpected}; unreadable answers {totals.Unreadable}.\n");
+            $"\nFindings: {totals.Findings}, right {totals.Precision:0.000}. Minor points: {totals.MinorPoints} ({totals.MinorPerCase:0.0} per pull request), right {totals.MinorPrecision:0.000}.\n");
+        text.Append(CultureInfo.InvariantCulture,
+            $"Known bugs: {totals.Found} of {totals.Found + totals.Missed} reported ({totals.Recall:0.000}), {totals.FoundAsFinding} as findings ({totals.FindingRecall:0.000}); critical {totals.CriticalExpected - totals.CriticalMissed} of {totals.CriticalExpected} as findings; unreadable answers {totals.Unreadable}.\n");
         if (totals.InputTokens + totals.OutputTokens > 0)
         {
             text.Append(CultureInfo.InvariantCulture,
                 $"Tokens: {totals.InputTokens} in, {totals.OutputTokens} out; cost {(totals.CostUsd is { } c ? c.ToString("0.00", CultureInfo.InvariantCulture) + " USD at list prices" : "unknown")}.\n");
         }
 
-        text.Append(totals.MeetsBar ? "Meets the bar of D6" : "Does NOT meet the bar of D6 (precision at least 0.8, every critical bug found, every answer readable)");
-        text.Append(". Recall is reported for comparing runs; it is not part of the bar.\n");
+        if (totals.MeetsBar)
+        {
+            text.Append("Meets the numbers of D6");
+            text.Append(totals.EnoughBugs ? ".\n" : string.Create(CultureInfo.InvariantCulture, $", but {totals.Found + totals.Missed} known bugs are too few to decide on (at least {EvalTotals.MinKnownBugs}).\n"));
+        }
+        else
+        {
+            text.Append("Does NOT meet the bar of D6:\n");
+            foreach (var failure in totals.Failures)
+            {
+                text.Append("    ").Append(failure).Append('\n');
+            }
+        }
+
+        text.Append("A remark that matches nothing counts as wrong until it is read in the code and recorded in the case.\n");
         return text.ToString();
     }
 
@@ -195,6 +223,14 @@ public static class Report
                 totals.Unreadable,
                 totals.Precision,
                 totals.Recall,
+                totals.FoundAsFinding,
+                totals.FindingRecall,
+                totals.Findings,
+                totals.MinorPoints,
+                totals.MinorPerCase,
+                totals.MinorPrecision,
+                totals.EnoughBugs,
+                totals.Failures,
                 totals.MeetsBar,
                 totals.InputTokens,
                 totals.OutputTokens,
