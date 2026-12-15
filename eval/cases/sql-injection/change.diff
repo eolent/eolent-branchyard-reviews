@@ -1,4 +1,4 @@
-diff --git a/after/src/CustomerEndpoints.cs b/src/CustomerEndpoints.cs
+diff --git a/src/CustomerEndpoints.cs b/src/CustomerEndpoints.cs
 new file mode 100644
 --- /dev/null
 +++ b/src/CustomerEndpoints.cs

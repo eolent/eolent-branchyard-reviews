@@ -21,8 +21,19 @@ public interface IEvalReviewer
 }
 
 /// <summary>Answers recorded earlier (a model's saved answers, or hand-written ones for tests): <c>&lt;folder&gt;/&lt;case id&gt;.json</c>, the answer object itself.</summary>
-public sealed class RecordedReviewer(string folder) : IEvalReviewer
+public sealed class RecordedReviewer : IEvalReviewer
 {
+    private readonly string _folder;
+
+    /// <summary>Answers from <paramref name="folder"/>, which must exist (a mistyped folder is an error, not a run of unreadable answers).</summary>
+    public RecordedReviewer(string folder)
+    {
+        _folder = Directory.Exists(folder) ? folder : throw new DirectoryNotFoundException($"No answers folder at {folder}.");
+    }
+
+    /// <summary>The cases that have no answer file in the folder.</summary>
+    public IReadOnlyList<string> Missing(IEnumerable<EvalCase> cases) => [.. cases.Where(c => !File.Exists(Path.Combine(_folder, c.Id + ".json"))).Select(static c => c.Id)];
+
     /// <inheritdoc />
     public string Name => "recorded";
 
@@ -30,7 +41,7 @@ public sealed class RecordedReviewer(string folder) : IEvalReviewer
     public async Task<ReviewerReply?> ReviewAsync(EvalCase evalCase, BuiltPrompt prompt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(evalCase);
-        var path = Path.Combine(folder, evalCase.Id + ".json");
+        var path = Path.Combine(_folder, evalCase.Id + ".json");
         if (!File.Exists(path))
         {
             return null;

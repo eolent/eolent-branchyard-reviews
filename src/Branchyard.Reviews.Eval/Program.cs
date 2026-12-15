@@ -45,7 +45,22 @@ public static class Program
             return 0;
         }
 
-        var reviewer = new RecordedReviewer(options.Answers!);
+        RecordedReviewer reviewer;
+        try
+        {
+            reviewer = new RecordedReviewer(options.Answers!);
+        }
+        catch (DirectoryNotFoundException e)
+        {
+            await Console.Error.WriteLineAsync(e.Message).ConfigureAwait(false);
+            return 2;
+        }
+
+        if (reviewer.Missing(cases) is { Count: > 0 } missing)
+        {
+            await Console.Error.WriteLineAsync($"No answer file for: {string.Join(", ", missing)} (each counts as an unreadable answer).").ConfigureAwait(false);
+        }
+
         var scores = await new EvalRunner(reviewer, options.MinConfidence / 100m).RunAsync(cases, CancellationToken.None).ConfigureAwait(false);
         var totals = EvalTotals.Of(scores);
         Console.Write(Report.Text(reviewer.Name, scores, totals));
@@ -118,7 +133,8 @@ public static class Report
 
         text.Append(CultureInfo.InvariantCulture,
             $"\nPrecision {totals.Precision:0.000}, recall {totals.Recall:0.000}; critical bugs found {totals.CriticalExpected - totals.CriticalMissed} of {totals.CriticalExpected}; unreadable answers {totals.Unreadable}.\n");
-        text.Append(totals.MeetsBar ? "Meets the bar of D6.\n" : "Does NOT meet the bar of D6 (precision at least 0.8, every critical bug found, every answer readable).\n");
+        text.Append(totals.MeetsBar ? "Meets the bar of D6" : "Does NOT meet the bar of D6 (precision at least 0.8, every critical bug found, every answer readable)");
+        text.Append(". Recall is reported for comparing runs; it is not part of the bar.\n");
         return text.ToString();
     }
 
