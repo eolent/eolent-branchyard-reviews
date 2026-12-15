@@ -117,6 +117,11 @@
           "Microsoft.Extensions.Logging": "10.0.15"
         }
       },
+      "Microsoft.Extensions.AI.Abstractions": {
+        "type": "Transitive",
+        "resolved": "10.5.1",
+        "contentHash": "nB0l3IlsVbNeUxsE7nZNb9GY8rP1OSeqpj0pseORPejt474HNKEauTWTLdSJPkSvPlRMxowZNMo6nyp7APAiSg=="
+      },
       "Microsoft.Extensions.Caching.Abstractions": {
         "type": "Transitive",
         "resolved": "10.0.15",
@@ -543,9 +548,19 @@
       "branchyard.reviews.worker": {
         "type": "Project",
         "dependencies": {
+          "Anthropic": "[13.21.0, )",
           "Microsoft.Extensions.Hosting": "[10.0.15, )",
           "Microsoft.Extensions.Http": "[10.0.15, )",
           "Npgsql": "[10.0.4, )"
+        }
+      },
+      "Anthropic": {
+        "type": "CentralTransitive",
+        "requested": "[13.21.0, )",
+        "resolved": "13.21.0",
+        "contentHash": "n6ELb17PKmBhK/3EX7lTqsy2UBvDBKHmpBtktMe9oYI9fjFs5VZlq61yZiYyYdCCVSxIOVqjeIurggxOF5pXWw==",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "10.5.1"
         }
       },
       "Branchyard.Sources.Contracts": {

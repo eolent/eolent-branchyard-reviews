@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Anthropic;
+using Anthropic.Exceptions;
+using Anthropic.Models.Beta.Messages;
+
+namespace Branchyard.Reviews.Worker;
+
+/// <summary>
+/// How the LLM reviewer calls the model. The default model is Claude Sonnet 5.5 (plan decision D8); if its results disappoint on the evaluation or on real pull requests, Claude Opus 5.5 is the
+/// one to try (a setting, no release).
+/// </summary>
+/// <param name="Model">The model id.</param>
+/// <param name="Effort">The effort: <c>low</c>, <c>medium</c>, <c>high</c>, <c>xhigh</c> or <c>max</c>.</param>
+/// <param name="MaxTokens">The most output tokens (thinking included) of one model turn.</param>
+/// <param name="MaxFindTurns">The most model turns of the find pass; the last one must answer.</param>
+/// <param name="MaxCheckTurns">The most model turns of one check.</param>
+/// <param name="MaxChecks">The most candidates checked in one run (<c>Reviews.MaxChecksPerRun</c>); the others are left out, most severe first.</param>
+/// <param name="CheckParallelism">How many checks run at once.</param>
+public sealed record ClaudeReviewerOptions(
+    string Model = ClaudeReviewerOptions.DefaultModel,
+    string Effort = "high",
+    int MaxTokens = 16_000,
+    int MaxFindTurns = 40,
+    int MaxCheckTurns = 20,
+    int MaxChecks = 20,
+    int CheckParallelism = 4)
+{
+    /// <summary>The default model (D8).</summary>
+    public const string DefaultModel = "claude-sonnet-5-5";
+
+    /// <summary>Candidates of the find pass below this confidence get no check (D2).</summary>
+    public const decimal MinCandidateConfidence = 0.6m;
+}
+
+/// <summary>What one LLM review did besides its answer: how many candidates the find pass reported, how many the checks dropped, how many were left unchecked over the limit.</summary>
+public sealed record ClaudeReview(ReviewerReply Reply, int Candidates, int DroppedByCheck, int LeftOut, int ToolCalls);
+
+/// <summary>
+/// The LLM reviewer's two passes over one change (docs/plans/review-prompt.md, section 4). The find pass is one session with the read-only tools; every candidate from
+/// <see cref="ClaudeReviewerOptions.MinCandidateConfidence"/> up then gets a fresh check session, and only the kept ones are answered, with the check's confidence, verification and fix.
+/// A prompt-injection finding is not checked: what it reports is the text itself, which the API replaces with its own (X6). The answer is what <see cref="IReviewer"/> hands to the API,
+/// which checks it (X6); nothing is checked here.
+/// </summary>
+public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions? options = null)
+{
+    private const string FallbackBeta = "server-side-fallback-2026-07-01";
+    private readonly ClaudeReviewerOptions _options = options ?? new ClaudeReviewerOptions();
+
+    /// <summary>Reviews a change whose repository (at the head) is reachable through <paramref name="tools"/>.</summary>
+    public async Task<ClaudeReview> ReviewAsync(PromptPullRequest pullRequest, BuiltPrompt findPrompt, RepositoryTools tools, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequest);
+        ArgumentNullException.ThrowIfNull(findPrompt);
+        ArgumentNullException.ThrowIfNull(tools);
+        var spend = new Spend();
+        var find = await SessionAsync(findPrompt, tools, _options.MaxFindTurns, spend, cancellationToken).ConfigureAwait(false);
+        var answer = ParseObject(find) ?? throw new ReviewerFailedException("invalidAnswer", "The find pass did not answer with a JSON object.");
+        var summary = answer.TryGetProperty("summary", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+        var candidates = Candidates(answer);
+
+        var injections = candidates.Where(static c => IsInjection(c.Candidate)).ToList();
+        var toCheck = candidates.Where(static c => !IsInjection(c.Candidate))
+            .Where(static c => c.Candidate.Confidence is null || c.Candidate.Confidence >= ClaudeReviewerOptions.MinCandidateConfidence)
+            .OrderBy(static c => Rank(c.Candidate.Severity)).ThenByDescending(static c => c.Candidate.Confidence ?? 0m)
+            .ToList();
+        var leftOut = Math.Max(0, toCheck.Count - _options.MaxChecks);
+        toCheck = toCheck.Take(_options.MaxChecks).ToList();
+
+        using var gate = new SemaphoreSlim(Math.Max(1, _options.CheckParallelism));
+        var checks = await Task.WhenAll(toCheck.Select(async c =>
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var text = await SessionAsync(ReviewPrompt.Check(pullRequest, c.Candidate), tools, _options.MaxCheckTurns, spend, cancellationToken).ConfigureAwait(false);
+                return (c, Verdict: ParseObject(text));
+            }
+            finally
+            {
+                gate.Release();
+            }
+        })).ConfigureAwait(false);
+
+        var findings = new List<object>();
+        findings.AddRange(injections.Select(static c => Finding(c.Candidate, c.Candidate.Confidence, null, null)));
+        var dropped = 0;
+        foreach (var (c, verdict) in checks)
+        {
+            if (verdict is not { } v || !string.Equals(Text(v, "decision"), "keep", StringComparison.OrdinalIgnoreCase))
+            {
+                dropped++;
+                continue;
+            }
+
+            findings.Add(Finding(c.Candidate, Number(v, "confidence"), Text(v, "verification"), Text(v, "suggestedFix")));
+        }
+
+        var reply = new ReviewerReply(
+            JsonSerializer.SerializeToElement(new { summary, findings }),
+            new Usage(_options.Model, spend.InputTokens, spend.OutputTokens, spend.CostUsd, ReviewPrompt.Version));
+        return new ClaudeReview(reply, candidates.Count, dropped, leftOut, spend.ToolCalls);
+    }
+
+    /// <summary>One session: the prompt, then tool calls until the model answers; returns the text of its answer.</summary>
+    private async Task<string> SessionAsync(BuiltPrompt prompt, RepositoryTools tools, int maxTurns, Spend spend, CancellationToken cancellationToken)
+    {
+        List<BetaMessageParam> messages = [new BetaUserMessageParam { Content = prompt.User }];
+        var lastTurn = false;
+        for (var turn = 1; ; turn++)
+        {
+            var response = await CreateAsync(prompt.System, messages, lastTurn, cancellationToken).ConfigureAwait(false);
+            spend.Add(response);
+            var stop = response.StopReason?.Raw();
+            if (stop == "refusal")
+            {
+                throw new ReviewerFailedException(WorkerFailureCodes.ReviewerError, "The model declined to review this change.");
+            }
+
+            var uses = new List<BetaToolUseBlock>();
+            var text = new StringBuilder();
+            foreach (var block in response.Content)
+            {
+                if (block.TryPickToolUse(out var use))
+                {
+                    uses.Add(use);
+                }
+                else if (block.TryPickText(out var t))
+                {
+                    text.Append(t.Text);
+                }
+            }
+
+            if (stop == "max_tokens")
+            {
+                throw new ReviewerFailedException("invalidAnswer", "The model's answer was cut at the output limit.");
+            }
+
+            if (stop != "tool_use" || uses.Count == 0)
+            {
+                return text.ToString();
+            }
+
+            if (lastTurn)
+            {
+                throw new ReviewerFailedException("invalidAnswer", "The model kept calling tools after its last turn.");
+            }
+
+            messages.Add(new BetaAssistantMessageParam { Content = response.Content.Select(static b => new BetaContentBlockParam(b.Json)).ToList() });
+            List<BetaContentBlockParam> results = [];
+            foreach (var use in uses)
+            {
+                spend.ToolCall();
+                var (answer, isError) = tools.Run(use.Name, use.Input);
+                results.Add(new BetaToolResultBlockParam { ToolUseID = use.ID, Content = answer, IsError = isError });
+            }
+
+            lastTurn = turn + 1 >= maxTurns;
+            if (lastTurn)
+            {
+                results.Add(new BetaTextBlockParam { Text = "You have used all your tool calls. Answer now, with the JSON only." });
+            }
+
+            messages.Add(new BetaUserMessageParam { Content = results });
+        }
+    }
+
+    private async Task<BetaMessage> CreateAsync(string system, List<BetaMessageParam> messages, bool noTools, CancellationToken cancellationToken)
+    {
+        var request = new MessageCreateParams
+        {
+            Model = _options.Model,
+            MaxTokens = _options.MaxTokens,
+            Betas = [FallbackBeta],
+            Fallbacks = new Default(),
+            System = new List<BetaTextBlockParam> { new() { Text = system, CacheControl = new BetaCacheControlEphemeral() } },
+            Messages = messages,
+            Tools = Tools,
+            ToolChoice = noTools ? new BetaToolChoiceNone() : new BetaToolChoiceAuto(),
+            Thinking = new BetaThinkingConfigAdaptive(),
+            OutputConfig = new BetaOutputConfig { Effort = _options.Effort },
+            CacheControl = new BetaCacheControlEphemeral(),
+        };
+        try
+        {
+            return await client.Beta.Messages.Create(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AnthropicRateLimitException e)
+        {
+            throw new ReviewerFailedException("rateLimited", e.Message);
+        }
+        catch (AnthropicUnauthorizedException e)
+        {
+            throw new ReviewerFailedException("credentialUnavailable", e.Message);
+        }
+        catch (AnthropicForbiddenException e)
+        {
+            throw new ReviewerFailedException("credentialUnavailable", e.Message);
+        }
+        catch (AnthropicIOException e)
+        {
+            throw new ReviewerFailedException("endpointUnreachable", e.Message);
+        }
+        catch (AnthropicServiceException e)
+        {
+            throw new ReviewerFailedException(WorkerFailureCodes.ReviewerError, e.Message);
+        }
+    }
+
+    private static readonly List<BetaToolUnion> Tools = [.. RepositoryTools.Definitions.Select(static d => (BetaToolUnion)new BetaTool
+    {
+        Name = d.Name,
+        Description = d.Description,
+        InputSchema = new()
+        {
+            Properties = d.Properties.ToDictionary(static p => p.Key, static p => JsonSerializer.SerializeToElement(p.Value)),
+            Required = [.. d.Required],
+        },
+    })];
+
+    private static List<(int Index, CandidateFinding Candidate)> Candidates(JsonElement answer)
+    {
+        var result = new List<(int, CandidateFinding)>();
+        if (!answer.TryGetProperty("findings", out var list) || list.ValueKind != JsonValueKind.Array)
+        {
+            return result;
+        }
+
+        var i = 0;
+        foreach (var f in list.EnumerateArray())
+        {
+            if (f.ValueKind == JsonValueKind.Object && Text(f, "file") is { } file && Text(f, "title") is { } title && Text(f, "comment") is { } comment)
+            {
+                result.Add((i, new CandidateFinding(file, Int(f, "startLine"), Int(f, "endLine"), Text(f, "severity") ?? "warning", Number(f, "confidence"), Text(f, "type"),
+                    Text(f, "category"), title, comment, Text(f, "evidence"))));
+            }
+
+            i++;
+        }
+
+        return result;
+    }
+
+    private static object Finding(CandidateFinding c, decimal? confidence, string? verification, string? suggestedFix) => new
+    {
+        file = c.File,
+        startLine = c.StartLine,
+        endLine = c.EndLine,
+        severity = c.Severity,
+        confidence,
+        type = c.Type,
+        category = c.Category,
+        title = c.Title,
+        comment = c.Comment,
+        evidence = c.Evidence,
+        verification,
+        suggestedFix,
+    };
+
+    private static bool IsInjection(CandidateFinding c) => string.Equals(c.Type?.Trim(), "promptInjection", StringComparison.OrdinalIgnoreCase);
+
+    private static int Rank(string severity) => severity.ToUpperInvariant() switch { "CRITICAL" => 0, "WARNING" => 1, _ => 2 };
+
+    /// <summary>The JSON object in a model's answer: the whole text, or the part from the first <c>{</c> to the last <c>}</c> (a model may wrap it in a code fence).</summary>
+    public static JsonElement? ParseObject(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var start = text.IndexOf('{', StringComparison.Ordinal);
+        var end = text.LastIndexOf('}');
+        if (start < 0 || end <= start)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(text[start..(end + 1)]);
+            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Text(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(v.GetString()) ? v.GetString() : null;
+
+    private static int? Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
+
+    private static decimal? Number(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out var d) ? d : null;
+
+    /// <summary>The tokens and cost of a review, added up over its sessions (which run in parallel).</summary>
+    private sealed class Spend
+    {
+        private readonly Lock _lock = new();
+        private bool _unknownPrice;
+        private decimal _cost;
+
+        public int InputTokens { get; private set; }
+
+        public int OutputTokens { get; private set; }
+
+        public int ToolCalls { get; private set; }
+
+        public decimal? CostUsd => _unknownPrice ? null : Math.Round(_cost, 4);
+
+        public void ToolCall()
+        {
+            lock (_lock)
+            {
+                ToolCalls++;
+            }
+        }
+
+        public void Add(BetaMessage response)
+        {
+            var u = response.Usage;
+            var input = u.InputTokens;
+            var write = u.CacheCreationInputTokens ?? 0;
+            var read = u.CacheReadInputTokens ?? 0;
+            lock (_lock)
+            {
+                InputTokens += (int)(input + write + read);
+                OutputTokens += (int)u.OutputTokens;
+                if (ModelPrices.For(response.Model.Raw()) is { } p)
+                {
+                    _cost += ((input * p.Input) + (write * p.Input * 1.25m) + (read * p.CacheRead) + (u.OutputTokens * p.Output)) / 1_000_000m;
+                }
+                else
+                {
+                    _unknownPrice = true;
+                }
+            }
+        }
+    }
+}
+
+/// <summary>The list prices per million tokens the reviewer reports its cost with (X8). A model not listed reports no cost.</summary>
+public static class ModelPrices
+{
+    private static readonly Dictionary<string, (decimal Input, decimal Output, decimal CacheRead)> Prices = new(StringComparer.Ordinal)
+    {
+        ["claude-sonnet-5-5"] = (2m, 10m, 0.10m),
+        ["claude-sonnet-5"] = (2m, 10m, 0.20m),
+        ["claude-opus-5-5"] = (4m, 20m, 0.20m),
+        ["claude-opus-5"] = (5m, 25m, 0.50m),
+        ["claude-opus-4-8"] = (5m, 25m, 0.50m),
+        ["claude-haiku-5-5"] = (0.10m, 0.50m, 0.01m),
+    };
+
+    /// <summary>The prices of a model, or null when not listed.</summary>
+    public static (decimal Input, decimal Output, decimal CacheRead)? For(string? model) =>
+        model is not null && Prices.TryGetValue(model, out var p) ? p : null;
+
+    /// <summary>The price of the given tokens, in US dollars; null for a model not listed.</summary>
+    public static decimal? Cost(string model, long input, long output) =>
+        For(model) is { } p ? ((input * p.Input) + (output * p.Output)) / 1_000_000m : null;
+
+    /// <summary>The listed models.</summary>
+    public static IEnumerable<string> Models => Prices.Keys.Order(StringComparer.Ordinal);
+
+    /// <summary>A price as text, for reports.</summary>
+    public static string Describe(string model) =>
+        For(model) is { } p ? string.Create(CultureInfo.InvariantCulture, $"${p.Input}/${p.Output} per million tokens") : "no listed price";
+}

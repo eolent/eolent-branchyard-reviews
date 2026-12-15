@@ -23,4 +23,15 @@ dotnet run --project src/Branchyard.Reviews.Eval -- --answers <folder> [--report
 
 Answers go through the same reading and checks as in the API (X6, the confidence cut-off `--min-confidence`, 80 by default) and a finding in a file the change does not touch is dropped. A finding matches an expected one on the same file with lines within three of the expected ones (and the same type, when one is expected); each expected finding matches once, anything else is extra. The run prints each case, the misses and extras, precision, recall and the verdict of D6, and exits 0 only when the bar is met.
 
-Today the runner scores **recorded** answers. Running a model directly comes with the model client and its tools (step 3b of the plan); then the real pull requests of the public Eolent repositories join the made-up cases.
+## Running a model
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY
+dotnet run --project src/Branchyard.Reviews.Eval -- --model claude-sonnet-5-5 [--effort high] --save-answers eval/runs/<date>-sonnet --report eval/runs/<date>-sonnet.json
+```
+
+This runs the reviewer the module uses (`ClaudeReviewer`): the find pass with the read-only tools over the case's `repo/`, then one check per candidate. **It costs money**: every case is at least one model session and one more per candidate; the report ends with the tokens and the cost at list prices, and the progress lines on stderr show it per case. A review that fails (rate limit, refusal, an answer that is not JSON) counts as an unreadable answer, which fails the bar. `--save-answers` keeps the answers, so the run can be scored again (after a change to the scoring or the cases) with `--answers` and no model call.
+
+The default model is Claude Sonnet 5.5 (decision D8); to compare, run the same cases with `--model claude-opus-5-5`. Put the report of a run in the pull request that changes the prompt or the default model.
+
+Next: the real pull requests of the public Eolent repositories join the made-up cases.

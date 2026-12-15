@@ -64,16 +64,25 @@ public sealed class EvalRunner(IEvalReviewer reviewer, decimal minConfidence = 0
     public async Task<CaseScore> RunOneAsync(EvalCase evalCase, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(evalCase);
-        var reply = await reviewer.ReviewAsync(evalCase, evalCase.FindPrompt(), cancellationToken).ConfigureAwait(false);
+        ReviewerReply? reply;
+        try
+        {
+            reply = await reviewer.ReviewAsync(evalCase, evalCase.FindPrompt(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (ReviewerFailedException e)
+        {
+            return Scoring.Unreadable(evalCase) with { Failure = $"{e.ReasonCode}: {e.Message}" };
+        }
+
         var answer = reply is null ? null : RunHandoff.Read(reply.Answer);
         if (answer is null)
         {
-            return Scoring.Unreadable(evalCase);
+            return Scoring.Unreadable(evalCase) with { Usage = reply?.Usage, Failure = reply is null ? "no answer" : "the answer is not the expected JSON" };
         }
 
         var checkedFindings = FindingChecks.Check(answer.Findings, maxFindings, minConfidence);
         var touched = evalCase.Changed.Select(static c => Scoring.Normal(c.Path)).ToHashSet(StringComparer.Ordinal);
         var inChange = checkedFindings.Kept.Where(f => touched.Contains(Scoring.Normal(f.File))).ToList();
-        return Scoring.Score(evalCase, inChange, checkedFindings.Dropped + checkedFindings.Kept.Count - inChange.Count);
+        return Scoring.Score(evalCase, inChange, checkedFindings.Dropped + checkedFindings.Kept.Count - inChange.Count) with { Usage = reply!.Usage };
     }
 }

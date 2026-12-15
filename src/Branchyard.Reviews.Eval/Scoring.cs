@@ -7,11 +7,27 @@ namespace Branchyard.Reviews.Eval;
 
 /// <summary>How one case scored: the findings that matched an expected one, the extra findings, the expected findings that were missed, and what the checks dropped.</summary>
 public sealed record CaseScore(string Id, string Kind, bool AnswerRead, int Found, int Extra, int Missed, int CriticalExpected, int CriticalMissed, int Dropped,
-    IReadOnlyList<ReviewerFinding> ExtraFindings, IReadOnlyList<ExpectedFinding> MissedFindings);
+    IReadOnlyList<ReviewerFinding> ExtraFindings, IReadOnlyList<ExpectedFinding> MissedFindings)
+{
+    /// <summary>What the reviewer used on this case, when it reports it (a model does; recorded answers do not).</summary>
+    public Branchyard.Reviews.Worker.Usage? Usage { get; init; }
+
+    /// <summary>Why the answer could not be read (the reviewer failed, or answered something else), when it could not.</summary>
+    public string? Failure { get; init; }
+}
 
 /// <summary>The totals of a run and whether they meet the bar for switching the LLM reviewer on (plan decision D6).</summary>
 public sealed record EvalTotals(int Cases, int Found, int Extra, int Missed, int CriticalExpected, int CriticalMissed, int Unreadable)
 {
+    /// <summary>The tokens the reviewer used over all cases (input, cached input included, and output).</summary>
+    public long InputTokens { get; init; }
+
+    /// <summary>The output tokens over all cases.</summary>
+    public long OutputTokens { get; init; }
+
+    /// <summary>What the run cost in US dollars at list prices; null when no case reported a cost.</summary>
+    public decimal? CostUsd { get; init; }
+
     /// <summary>The bar of D6: precision of at least this, and every planted critical bug found.</summary>
     public const decimal MinPrecision = 0.8m;
 
@@ -29,7 +45,12 @@ public sealed record EvalTotals(int Cases, int Found, int Extra, int Missed, int
     {
         ArgumentNullException.ThrowIfNull(scores);
         return new EvalTotals(scores.Count, scores.Sum(static s => s.Found), scores.Sum(static s => s.Extra), scores.Sum(static s => s.Missed),
-            scores.Sum(static s => s.CriticalExpected), scores.Sum(static s => s.CriticalMissed), scores.Count(static s => !s.AnswerRead));
+            scores.Sum(static s => s.CriticalExpected), scores.Sum(static s => s.CriticalMissed), scores.Count(static s => !s.AnswerRead))
+        {
+            InputTokens = scores.Sum(static s => (long)(s.Usage?.InputTokens ?? 0)),
+            OutputTokens = scores.Sum(static s => (long)(s.Usage?.OutputTokens ?? 0)),
+            CostUsd = scores.Any(static s => s.Usage?.CostUsd is not null) ? scores.Sum(static s => s.Usage?.CostUsd ?? 0m) : null,
+        };
     }
 }
 
