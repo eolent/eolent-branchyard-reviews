@@ -91,7 +91,7 @@ Do not report: style and formatting; naming taste; missing comments or docs (unl
 
 1. This plan.
 2. Prompt files (system prompt, check prompt, blocks) as embedded resources + the builder + unit tests; the run's `promptVersion` column (ERD and PRD X8 updated); the setting `Reviews.MinConfidencePercent` with the cut-off and the `promptInjection` texts in the API's checks (X6); fake reviewer unchanged. `Reviews.MaxChecksPerRun` moves to step 4.
-3. Evaluation set and runner. **3a**: the made-up cases (`eval/cases`), the scoring and a runner over recorded answers (`src/Branchyard.Reviews.Eval`, [eval/README.md](../../eval/README.md)). **3b**: the model client and its read-only tools, so the runner runs a model; then real merged pull requests of the public Eolent repositories (the commits before and after, with what their reviews found and what was fixed) join the made-up cases.
+3. Evaluation set and runner. **3a**: the made-up cases (`eval/cases`), the scoring and a runner over recorded answers (`src/Branchyard.Reviews.Eval`, [eval/README.md](../../eval/README.md)). **3b**: the model client and its read-only tools (`ClaudeReviewer` and `RepositoryTools` in the worker, both passes, D8), so the runner runs a model (`--model`); then real merged pull requests of the public Eolent repositories (the commits before and after, with what their reviews found and what was fixed) join the made-up cases.
 4. The LLM reviewer itself (cloning and the endpoint, the next build) uses them; switch-over only after the evaluation passes the bar of D6.
 
 ## 10. Decisions
@@ -103,6 +103,7 @@ Do not report: style and formatting; naming taste; missing comments or docs (unl
 - **D5** Each run records the prompt version in a new column `promptVersion`.
 - **D6** The LLM reviewer is switched on only when the evaluation set gives precision of at least 0.8 and every planted critical bug is found.
 - **D7** Findings are written in English.
+- **D8** The model is Claude Sonnet 5.5 (`claude-sonnet-5-5`, Anthropic Messages API, effort `high`, adaptive thinking, the API's refusal fallback on) for both passes. If its results disappoint, on the made-up cases or later on real pull requests, Claude Opus 5.5 is the one to try; the model is a setting, so trying it is a second evaluation run, not a code change.
 
 ## Appendix A. First draft of the system prompt (pass 1)
 

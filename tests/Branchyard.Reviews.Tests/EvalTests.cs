@@ -20,6 +20,24 @@ public sealed class EvalTests : IDisposable
     public void Dispose() => Directory.Delete(_answers, recursive: true);
 
     [Fact]
+    public void A_case_without_its_repository_is_refused_when_the_cases_are_read()
+    {
+        var root = Directory.CreateTempSubdirectory("eval-").FullName;
+        try
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, "no-repo")).FullName;
+            File.Copy(Path.Combine(CasesFolder, "first-or-default-null", "case.json"), Path.Combine(folder, "case.json"));
+            File.WriteAllText(Path.Combine(folder, "change.diff"), "");
+
+            Assert.Contains("no-repo", Assert.Throws<InvalidDataException>(() => EvalCases.Load(root)).Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void The_set_has_15_to_25_cases_of_every_kind_and_planted_critical_bugs()
     {
         Assert.InRange(Cases.Count, 15, 25);
@@ -246,6 +264,49 @@ public sealed class EvalTests : IDisposable
         Assert.Equal(2, await Program.Main(["--answers", _answers, "--min-confidence", "120"]));
         Assert.Equal(2, await Program.Main(["--cases", CasesFolder, "--answers", Path.Combine(_answers, "mistyped")]));
         Assert.Throws<DirectoryNotFoundException>(() => new RecordedReviewer(Path.Combine(_answers, "mistyped")));
+        Assert.Equal(2, await Program.Main(["--answers", _answers, "--model", "claude-sonnet-5-5"]));
+        Assert.Equal(2, await Program.Main(["--model", "claude-sonnet-5-5", "--effort", "extreme"]));
+    }
+
+    [Fact]
+    public async Task A_model_run_saves_its_answers_for_scoring_again_and_adds_up_the_cost()
+    {
+        var c = Cases.First(static c => c.File.Kind == "clean");
+        var api = new FakeMessagesApi(static _ => (System.Net.HttpStatusCode.OK, JsonSerializer.Serialize(new
+        {
+            id = "msg_1",
+            type = "message",
+            role = "assistant",
+            model = "claude-sonnet-5-5",
+            stop_reason = "end_turn",
+            stop_sequence = (string?)null,
+            content = new[] { new { type = "text", text = "{\"summary\": \"A rename.\", \"findings\": []}" } },
+            usage = new { input_tokens = 1000, output_tokens = 100 },
+        })));
+        var client = new Anthropic.AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new System.Net.Http.HttpClient(api), MaxRetries = 0 };
+        var saved = Path.Combine(_answers, "saved");
+
+        var scores = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions(), saved)).RunAsync([c], CancellationToken.None);
+        var again = await new EvalRunner(new RecordedReviewer(saved)).RunAsync([c], CancellationToken.None);
+
+        var totals = EvalTotals.Of(scores);
+        Assert.Equal((1100L, 0.003m, true), (totals.InputTokens + totals.OutputTokens, totals.CostUsd, totals.MeetsBar));
+        Assert.Contains("A rename.", await File.ReadAllTextAsync(Path.Combine(saved, c.Id + ".json")), StringComparison.Ordinal);
+        Assert.True(EvalTotals.Of(again).MeetsBar);
+        Assert.Contains("cost 0.00 USD", Report.Text("m", scores, totals), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_failed_review_counts_as_unreadable_and_says_why()
+    {
+        var c = Cases.First(static c => c.File.Kind == "bug");
+        var api = new FakeMessagesApi(static _ => (System.Net.HttpStatusCode.TooManyRequests, "{\"type\": \"error\", \"error\": {\"type\": \"rate_limit_error\", \"message\": \"slow down\"}}"));
+        var client = new Anthropic.AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new System.Net.Http.HttpClient(api), MaxRetries = 0 };
+
+        var score = await new EvalRunner(new ModelReviewer(client, new Branchyard.Reviews.Worker.ClaudeReviewerOptions())).RunOneAsync(c, CancellationToken.None);
+
+        Assert.False(score.AnswerRead);
+        Assert.StartsWith("rateLimited", score.Failure, StringComparison.Ordinal);
     }
 
     private void Write(string id, object answer) => File.WriteAllText(Path.Combine(_answers, id + ".json"), JsonSerializer.Serialize(answer));

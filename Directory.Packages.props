@@ -25,6 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The LLM reviewer: the official Anthropic SDK (Messages API with tool use). -->
+    <PackageVersion Include="Anthropic" Version="13.21.0" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
