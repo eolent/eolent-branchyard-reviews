@@ -45,3 +45,14 @@ This runs the reviewer the module uses (`ClaudeReviewer`): the find pass with th
 For the real pull requests add `--cases eval/real`; `--parallel 3` reviews three cases at once (each holds up to four checks of its own, so mind the rate limit).
 
 The default model is Claude Sonnet 5.5 (decision D8); to compare, run the same cases with `--model claude-opus-5-5`. Put the report of a run in the pull request that changes the prompt or the default model.
+
+## Results on the real pull requests
+
+The first run (effort `high`, 17 cases, 15 known bugs, none of them critical), with every other finding checked by hand in the code:
+
+| Model | Known bugs found | Other real problems | False alarms | Cost at list prices |
+|---|---|---|---|---|
+| Claude Sonnet 5.5 | 1 of 15 (one more at confidence 0.7, below the cut-off) | 2 | 0 | 1.87 USD |
+| Claude Opus 5.5 | 0 of 15 | 4 | 0 | 4.56 USD |
+
+Both models stay silent: for most of the cases with bugs the find pass gives no candidate at all. Recall, which the bar of D6 does not ask for, is what fails here; precision alone would pass a reviewer that reports nothing. The made-up cases did not show it because their bugs are plain. The old reviews are not complete either: the problems under `accepted` are ones they did not report.

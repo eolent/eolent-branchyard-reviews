@@ -84,6 +84,12 @@ public static class EvalCases
             return LoadSource(id, directory, file, (checkouts ?? throw new InvalidOperationException($"{id} needs its repository; give a cache folder.")).Get(source));
         }
 
+        // Every case is checked before the first one runs: a run on a model is paid for.
+        if (!System.IO.Directory.Exists(Path.Combine(directory, "repo")))
+        {
+            throw new InvalidDataException($"{id}: the folder repo is missing.");
+        }
+
         var diff = System.IO.File.ReadAllText(Path.Combine(directory, "change.diff")).ReplaceLineEndings("\n");
         var changed = ChangedFiles(diff);
         var truncated = false;

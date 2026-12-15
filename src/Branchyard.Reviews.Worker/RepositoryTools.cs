@@ -248,7 +248,7 @@ public sealed class RepositoryTools
             clean = clean[2..];
         }
 
-        if (clean.Length == 0 || clean.StartsWith('/') || Path.IsPathRooted(clean) || clean.Contains(':', StringComparison.Ordinal))
+        if (clean.Length == 0 || clean.StartsWith('/') || Path.IsPathRooted(clean) || clean.Contains(':', StringComparison.Ordinal) || clean.Any(char.IsControl))
         {
             throw new ToolException("Give a path from the repository root, for example src/App/Program.cs.");
         }

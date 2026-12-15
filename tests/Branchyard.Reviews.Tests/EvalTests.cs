@@ -20,6 +20,24 @@ public sealed class EvalTests : IDisposable
     public void Dispose() => Directory.Delete(_answers, recursive: true);
 
     [Fact]
+    public void A_case_without_its_repository_is_refused_when_the_cases_are_read()
+    {
+        var root = Directory.CreateTempSubdirectory("eval-").FullName;
+        try
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, "no-repo")).FullName;
+            File.Copy(Path.Combine(CasesFolder, "first-or-default-null", "case.json"), Path.Combine(folder, "case.json"));
+            File.WriteAllText(Path.Combine(folder, "change.diff"), "");
+
+            Assert.Contains("no-repo", Assert.Throws<InvalidDataException>(() => EvalCases.Load(root)).Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void The_set_has_15_to_25_cases_of_every_kind_and_planted_critical_bugs()
     {
         Assert.InRange(Cases.Count, 15, 25);
