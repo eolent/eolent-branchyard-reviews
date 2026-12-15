@@ -103,5 +103,15 @@ public static class Scoring
 
     private static bool IsCritical(ExpectedFinding e) => string.Equals(e.Severity, "critical", StringComparison.OrdinalIgnoreCase);
 
-    private static string Normal(string? path) => (path ?? string.Empty).Trim().Replace('\\', '/').TrimStart('.', '/');
+    /// <summary>A path as the scoring compares it: trimmed, with forward slashes and without a leading <c>./</c> or <c>/</c> (a leading dot of a name, as in <c>.github</c>, stays).</summary>
+    public static string Normal(string? path)
+    {
+        var p = (path ?? string.Empty).Trim().Replace('\\', '/');
+        while (p.StartsWith("./", StringComparison.Ordinal) || p.StartsWith('/'))
+        {
+            p = p.StartsWith('/') ? p[1..] : p[2..];
+        }
+
+        return p;
+    }
 }

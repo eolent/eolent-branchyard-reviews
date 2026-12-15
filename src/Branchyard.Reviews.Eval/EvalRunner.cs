@@ -72,8 +72,8 @@ public sealed class EvalRunner(IEvalReviewer reviewer, decimal minConfidence = 0
         }
 
         var checkedFindings = FindingChecks.Check(answer.Findings, maxFindings, minConfidence);
-        var touched = evalCase.Changed.Select(static c => c.Path).ToHashSet(StringComparer.Ordinal);
-        var inChange = checkedFindings.Kept.Where(f => touched.Contains(f.File!.Trim())).ToList();
+        var touched = evalCase.Changed.Select(static c => Scoring.Normal(c.Path)).ToHashSet(StringComparer.Ordinal);
+        var inChange = checkedFindings.Kept.Where(f => touched.Contains(Scoring.Normal(f.File))).ToList();
         return Scoring.Score(evalCase, inChange, checkedFindings.Dropped + checkedFindings.Kept.Count - inChange.Count);
     }
 }

@@ -110,6 +110,28 @@ public sealed class EvalTests : IDisposable
         Assert.False(Scoring.Matches(Finding("src/b.cs", 10, 10), expected));
     }
 
+    [Theory]
+    [InlineData("./src/a.cs", "src/a.cs")]
+    [InlineData(" /src\\a.cs ", "src/a.cs")]
+    [InlineData(".github/workflows/ci.yml", ".github/workflows/ci.yml")]
+    public void Paths_are_compared_without_a_leading_dot_slash_but_keep_dot_names(string path, string normal) => Assert.Equal(normal, Scoring.Normal(path));
+
+    [Fact]
+    public async Task A_finding_written_with_a_leading_dot_slash_is_scored_not_dropped()
+    {
+        var c = Cases.First(static c => c.File.Kind == "bug" && c.File.Expected.Count == 1);
+        var e = c.File.Expected[0];
+        Write(c.Id, new
+        {
+            summary = "s",
+            findings = new[] { new { file = "./" + e.File, startLine = e.StartLine, endLine = e.EndLine, severity = e.Severity, confidence = 0.9m, title = "t", comment = "c" } },
+        });
+
+        var score = await new EvalRunner(new RecordedReviewer(_answers)).RunOneAsync(c, CancellationToken.None);
+
+        Assert.Equal((1, 0, 0), (score.Found, score.Extra, score.Dropped));
+    }
+
     [Fact]
     public void A_typed_expectation_needs_the_same_type()
     {
