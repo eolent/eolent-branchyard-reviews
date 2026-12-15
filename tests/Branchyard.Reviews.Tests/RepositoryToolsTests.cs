@@ -61,6 +61,8 @@ public sealed class RepositoryToolsTests : IDisposable
     [InlineData("linked/passwd")]
     [InlineData("logo.png")]
     [InlineData("missing.cs")]
+    [InlineData("src/App\0.cs")]
+    [InlineData("src/\u0007.cs")]
     [InlineData("src/App")]
     public void Read_file_refuses_what_is_outside_or_not_a_readable_file(string path)
     {
