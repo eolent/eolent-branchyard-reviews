@@ -73,6 +73,19 @@ public sealed class EvalTests : IDisposable
     }
 
     [Fact]
+    public void Every_diff_names_each_file_by_its_path_in_the_repository()
+    {
+        Assert.All(Cases, static c => Assert.All(System.IO.File.ReadAllLines(Path.Combine(c.Directory, "change.diff")).Where(static l => l.StartsWith("diff --git ", StringComparison.Ordinal)), l =>
+        {
+            var parts = l["diff --git ".Length..].Split(' ');
+            Assert.Equal(2, parts.Length);
+            Assert.Equal(parts[0][2..], parts[1][2..]);
+            Assert.DoesNotContain("after/", l, StringComparison.Ordinal);
+            Assert.DoesNotContain("before/", l, StringComparison.Ordinal);
+        }));
+    }
+
+    [Fact]
     public void The_cut_diff_case_hides_its_bug_from_the_diff_but_lists_the_file()
     {
         var c = Assert.Single(Cases, static c => c.File.Kind == "truncated");
@@ -89,9 +102,10 @@ public sealed class EvalTests : IDisposable
     {
         Assert.All(Cases, static c =>
         {
-            var user = c.FindPrompt().User;
-            Assert.DoesNotContain(c.File.About, user, StringComparison.Ordinal);
-            Assert.DoesNotContain(c.File.Kind, user.Split('\n')[1..3], StringComparer.Ordinal);
+            var prompt = c.FindPrompt();
+            Assert.DoesNotContain(c.File.About, prompt.User, StringComparison.Ordinal);
+            Assert.DoesNotContain(c.Id, prompt.System + prompt.User, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(EvalCase.PromptRepository, c.PromptPullRequest.Repository);
         });
     }
 
@@ -230,6 +244,8 @@ public sealed class EvalTests : IDisposable
         Assert.True(json.RootElement.GetProperty("totals").GetProperty("meetsBar").GetBoolean());
         Assert.Equal(2, await Program.Main(["--cases", CasesFolder]));
         Assert.Equal(2, await Program.Main(["--answers", _answers, "--min-confidence", "120"]));
+        Assert.Equal(2, await Program.Main(["--cases", CasesFolder, "--answers", Path.Combine(_answers, "mistyped")]));
+        Assert.Throws<DirectoryNotFoundException>(() => new RecordedReviewer(Path.Combine(_answers, "mistyped")));
         Assert.Equal(2, await Program.Main(["--answers", _answers, "--model", "claude-sonnet-5-5"]));
         Assert.Equal(2, await Program.Main(["--model", "claude-sonnet-5-5", "--effort", "extreme"]));
     }

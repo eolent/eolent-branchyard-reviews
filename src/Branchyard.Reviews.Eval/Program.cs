@@ -49,9 +49,32 @@ public static class Program
             return 0;
         }
 
-        IEvalReviewer reviewer = options.Model is { } model
-            ? new ModelReviewer(new AnthropicClient(), new ClaudeReviewerOptions(model, options.Effort), options.SaveAnswers, Console.Error)
-            : new RecordedReviewer(options.Answers!);
+        IEvalReviewer reviewer;
+        if (options.Model is { } model)
+        {
+            reviewer = new ModelReviewer(new AnthropicClient(), new ClaudeReviewerOptions(model, options.Effort), options.SaveAnswers, Console.Error);
+        }
+        else
+        {
+            RecordedReviewer recorded;
+            try
+            {
+                recorded = new RecordedReviewer(options.Answers!);
+            }
+            catch (DirectoryNotFoundException e)
+            {
+                await Console.Error.WriteLineAsync(e.Message).ConfigureAwait(false);
+                return 2;
+            }
+
+            if (recorded.Missing(cases) is { Count: > 0 } missing)
+            {
+                await Console.Error.WriteLineAsync($"No answer file for: {string.Join(", ", missing)} (each counts as an unreadable answer).").ConfigureAwait(false);
+            }
+
+            reviewer = recorded;
+        }
+
         var scores = await new EvalRunner(reviewer, options.MinConfidence / 100m).RunAsync(cases, CancellationToken.None).ConfigureAwait(false);
         var totals = EvalTotals.Of(scores);
         Console.Write(Report.Text(reviewer.Name, scores, totals));
@@ -143,7 +166,8 @@ public static class Report
                 $"Tokens: {totals.InputTokens} in, {totals.OutputTokens} out; cost {(totals.CostUsd is { } c ? c.ToString("0.00", CultureInfo.InvariantCulture) + " USD at list prices" : "unknown")}.\n");
         }
 
-        text.Append(totals.MeetsBar ? "Meets the bar of D6.\n" : "Does NOT meet the bar of D6 (precision at least 0.8, every critical bug found, every answer readable).\n");
+        text.Append(totals.MeetsBar ? "Meets the bar of D6" : "Does NOT meet the bar of D6 (precision at least 0.8, every critical bug found, every answer readable)");
+        text.Append(". Recall is reported for comparing runs; it is not part of the bar.\n");
         return text.ToString();
     }
 
