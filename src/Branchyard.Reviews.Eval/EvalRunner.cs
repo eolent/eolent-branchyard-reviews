@@ -82,7 +82,7 @@ public sealed class EvalRunner(IEvalReviewer reviewer, decimal minConfidence = 0
         }
         catch (ReviewerFailedException e)
         {
-            return Scoring.Unreadable(evalCase) with { Failure = $"{e.ReasonCode}: {e.Message}" };
+            return Scoring.Unreadable(evalCase) with { Usage = e.Usage, Failure = $"{e.ReasonCode}: {e.Message}" };
         }
 
         var answer = reply is null ? null : RunHandoff.Read(reply.Answer);

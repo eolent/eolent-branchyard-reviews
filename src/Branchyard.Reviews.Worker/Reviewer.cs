@@ -34,6 +34,9 @@ public sealed class ReviewerFailedException(string reasonCode, string message) :
 {
     /// <summary>The failure code.</summary>
     public string ReasonCode { get; } = reasonCode;
+
+    /// <summary>What the reviewer had used when it failed, when it knows.</summary>
+    public Usage? Usage { get; init; }
 }
 
 /// <summary>Reviews one claimed run. The LLM reviewer (X3, X5) comes later; this build has the fake one.</summary>

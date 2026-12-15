@@ -60,7 +60,21 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         ArgumentNullException.ThrowIfNull(findPrompt);
         ArgumentNullException.ThrowIfNull(tools);
         var spend = new Spend();
-        var find = await SessionAsync(findPrompt, tools, _options.MaxFindTurns, spend, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ReviewAsync(pullRequest, findPrompt, tools, spend, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ReviewerFailedException e)
+        {
+            throw new ReviewerFailedException(e.ReasonCode, e.Message) { Usage = UsageOf(spend) };
+        }
+    }
+
+    private Usage UsageOf(Spend spend) => new(_options.Model, spend.InputTokens, spend.OutputTokens, spend.CostUsd, ReviewPrompt.Version);
+
+    private async Task<ClaudeReview> ReviewAsync(PromptPullRequest pullRequest, BuiltPrompt findPrompt, RepositoryTools tools, Spend spend, CancellationToken cancellationToken)
+    {
+        var find = await SessionAsync(findPrompt, FindSchema, tools, _options.MaxFindTurns, spend, cancellationToken).ConfigureAwait(false);
         var answer = ParseObject(find) ?? throw new ReviewerFailedException("invalidAnswer", "The find pass did not answer with a JSON object.");
         var summary = answer.TryGetProperty("summary", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
         var candidates = Candidates(answer);
@@ -79,7 +93,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var text = await SessionAsync(ReviewPrompt.Check(pullRequest, c.Candidate), tools, _options.MaxCheckTurns, spend, cancellationToken).ConfigureAwait(false);
+                var text = await SessionAsync(ReviewPrompt.Check(pullRequest, c.Candidate), CheckSchema, tools, _options.MaxCheckTurns, spend, cancellationToken).ConfigureAwait(false);
                 return (c, Verdict: ParseObject(text));
             }
             finally
@@ -104,18 +118,18 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
 
         var reply = new ReviewerReply(
             JsonSerializer.SerializeToElement(new { summary, findings }),
-            new Usage(_options.Model, spend.InputTokens, spend.OutputTokens, spend.CostUsd, ReviewPrompt.Version));
+            UsageOf(spend));
         return new ClaudeReview(reply, candidates.Count, dropped, leftOut, spend.ToolCalls);
     }
 
     /// <summary>One session: the prompt, then tool calls until the model answers; returns the text of its answer.</summary>
-    private async Task<string> SessionAsync(BuiltPrompt prompt, RepositoryTools tools, int maxTurns, Spend spend, CancellationToken cancellationToken)
+    private async Task<string> SessionAsync(BuiltPrompt prompt, Dictionary<string, JsonElement> schema, RepositoryTools tools, int maxTurns, Spend spend, CancellationToken cancellationToken)
     {
         List<BetaMessageParam> messages = [new BetaUserMessageParam { Content = prompt.User }];
         var lastTurn = false;
         for (var turn = 1; ; turn++)
         {
-            var response = await CreateAsync(prompt.System, messages, lastTurn, cancellationToken).ConfigureAwait(false);
+            var response = await CreateAsync(prompt.System, schema, messages, lastTurn, cancellationToken).ConfigureAwait(false);
             spend.Add(response);
             var stop = response.StopReason?.Raw();
             if (stop == "refusal")
@@ -171,7 +185,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         }
     }
 
-    private async Task<BetaMessage> CreateAsync(string system, List<BetaMessageParam> messages, bool noTools, CancellationToken cancellationToken)
+    private async Task<BetaMessage> CreateAsync(string system, Dictionary<string, JsonElement> schema, List<BetaMessageParam> messages, bool noTools, CancellationToken cancellationToken)
     {
         var request = new MessageCreateParams
         {
@@ -184,7 +198,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
             Tools = Tools,
             ToolChoice = noTools ? new BetaToolChoiceNone() : new BetaToolChoiceAuto(),
             Thinking = new BetaThinkingConfigAdaptive(),
-            OutputConfig = new BetaOutputConfig { Effort = _options.Effort },
+            OutputConfig = new BetaOutputConfig { Effort = _options.Effort, Format = new BetaJsonOutputFormat { Schema = schema } },
             CacheControl = new BetaCacheControlEphemeral(),
         };
         try
@@ -212,6 +226,38 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
             throw new ReviewerFailedException(WorkerFailureCodes.ReviewerError, e.Message);
         }
     }
+
+    /// <summary>The shape of the find pass's answer, which the API enforces; verification and suggestedFix are the check's.</summary>
+    private static readonly Dictionary<string, JsonElement> FindSchema = Schema("""
+        {
+          "type": "object", "additionalProperties": false, "required": ["summary", "findings"],
+          "properties": {
+            "summary": {"type": "string"},
+            "findings": {"type": "array", "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["file", "startLine", "endLine", "severity", "confidence", "type", "category", "title", "comment", "evidence"],
+              "properties": {
+                "file": {"type": "string"}, "startLine": {"type": "integer"}, "endLine": {"type": "integer"},
+                "severity": {"type": "string", "enum": ["critical", "warning", "info"]}, "confidence": {"type": "number"},
+                "type": {"type": "string"}, "category": {"type": "string"}, "title": {"type": "string"}, "comment": {"type": "string"}, "evidence": {"type": "string"}
+              }
+            }}
+          }
+        }
+        """);
+
+    /// <summary>The shape of a check's answer.</summary>
+    private static readonly Dictionary<string, JsonElement> CheckSchema = Schema("""
+        {
+          "type": "object", "additionalProperties": false, "required": ["decision", "reason", "confidence", "verification", "suggestedFix"],
+          "properties": {
+            "decision": {"type": "string", "enum": ["keep", "drop"]}, "reason": {"type": "string"}, "confidence": {"type": "number"},
+            "verification": {"type": "string"}, "suggestedFix": {"type": "string"}
+          }
+        }
+        """);
+
+    private static Dictionary<string, JsonElement> Schema(string json) => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
 
     private static readonly List<BetaToolUnion> Tools = [.. RepositoryTools.Definitions.Select(static d => (BetaToolUnion)new BetaTool
     {

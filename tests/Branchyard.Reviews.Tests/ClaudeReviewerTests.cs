@@ -75,6 +75,7 @@ public sealed class ClaudeReviewerTests : IDisposable
             (r["model"]!.GetValue<string>(), r["fallbacks"]!.GetValue<string>(), r["thinking"]!["type"]!.GetValue<string>(), r["output_config"]!["effort"]!.GetValue<string>()));
         Assert.Contains("server-side-fallback-2026-07-01", api.BetaHeaders.Single(), StringComparison.Ordinal);
         Assert.Equal(["read_file", "grep", "list_files"], r["tools"]!.AsArray().Select(static t => t!["name"]!.GetValue<string>()));
+        Assert.Equal(("json_schema", "object"), (r["output_config"]!["format"]!["type"]!.GetValue<string>(), r["output_config"]!["format"]!["schema"]!["type"]!.GetValue<string>()));
         Assert.Equal("ephemeral", r["system"]![0]!["cache_control"]!["type"]!.GetValue<string>());
         Assert.Equal(("claude-sonnet-5-5", 1300, 500, ReviewPrompt.Version),
             (review.Reply.Usage!.Model, review.Reply.Usage.InputTokens, review.Reply.Usage.OutputTokens, review.Reply.Usage.PromptVersion));
@@ -136,6 +137,8 @@ public sealed class ClaudeReviewerTests : IDisposable
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None));
 
         Assert.Equal(code, e.ReasonCode);
+        Assert.Equal((1300, 500), (e.Usage!.InputTokens, e.Usage.OutputTokens));
+        Assert.True(e.Usage.CostUsd > 0);
     }
 
     [Theory]

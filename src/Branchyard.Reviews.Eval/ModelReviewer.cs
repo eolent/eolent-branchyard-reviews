@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -28,7 +29,7 @@ public sealed class ModelReviewer(AnthropicClient client, ClaudeReviewerOptions 
         if (log is not null)
         {
             await log.WriteLineAsync(
-                $"{evalCase.Id}: {review.Candidates} candidates, {review.DroppedByCheck} dropped by the check, {review.LeftOut} left out, {review.ToolCalls} tool calls, ${review.Reply.Usage?.CostUsd}")
+                string.Create(CultureInfo.InvariantCulture, $"{evalCase.Id}: {review.Candidates} candidates, {review.DroppedByCheck} dropped by the check, {review.LeftOut} left out, {review.ToolCalls} tool calls, ${review.Reply.Usage?.CostUsd}"))
                 .ConfigureAwait(false);
         }
 
