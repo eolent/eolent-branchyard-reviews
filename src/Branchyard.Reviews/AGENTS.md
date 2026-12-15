@@ -10,7 +10,7 @@ The module reviews the open pull requests of the repositories a Branchyard insta
 
 ## The worker
 
-`src/Branchyard.Reviews.Worker` is a process of its own (X1–X7, [README](../Branchyard.Reviews.Worker/README.md)): it claims and renews runs with raw SQL and hands every end to `/internal/reviews` (`WorkerEndpoints`, `RunHandoff`). It references no layer of this module; only the API writes a run's end. The reaper (`Reaper`, job `Reviews.ReapStalled`) is the only path for repeats.
+`src/Branchyard.Reviews.Worker` is a process of its own (X1–X7, [README](../Branchyard.Reviews.Worker/README.md)): it claims and renews runs with raw SQL and hands every end to `/internal/reviews` (`WorkerEndpoints`, `RunHandoff`). It references no layer of this module; only the API writes a run's end. The reaper (`Reaper`, job `Reviews.ReapStalled`) is the only path for repeats. Its prompts are `Prompts/*.md`: raise `ReviewPrompt.Version` with every change.
 
 ## Layout
 

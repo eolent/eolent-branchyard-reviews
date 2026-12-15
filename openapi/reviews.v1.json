@@ -386,6 +386,12 @@
                               "null"
                             ]
                           },
+                          "promptVersion": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "summary": {
                             "type": [
                               "string",
@@ -458,6 +464,7 @@
                           "inputTokens",
                           "outputTokens",
                           "costUsd",
+                          "promptVersion",
                           "summary",
                           "findingsDropped",
                           "findingsOverLimit",
@@ -660,6 +667,12 @@
                         "null"
                       ]
                     },
+                    "promptVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "summary": {
                       "type": [
                         "string",
@@ -732,6 +745,7 @@
                     "inputTokens",
                     "outputTokens",
                     "costUsd",
+                    "promptVersion",
                     "summary",
                     "findingsDropped",
                     "findingsOverLimit",
@@ -932,6 +946,12 @@
                         "null"
                       ]
                     },
+                    "promptVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "summary": {
                       "type": [
                         "string",
@@ -1004,6 +1024,7 @@
                     "inputTokens",
                     "outputTokens",
                     "costUsd",
+                    "promptVersion",
                     "summary",
                     "findingsDropped",
                     "findingsOverLimit",
@@ -1194,6 +1215,12 @@
                         "null"
                       ]
                     },
+                    "promptVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "summary": {
                       "type": [
                         "string",
@@ -1266,6 +1293,7 @@
                     "inputTokens",
                     "outputTokens",
                     "costUsd",
+                    "promptVersion",
                     "summary",
                     "findingsDropped",
                     "findingsOverLimit",

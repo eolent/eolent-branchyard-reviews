@@ -21,13 +21,47 @@ public sealed record ReviewerFinding(string? File, int? StartLine, int? EndLine,
 public sealed record ReviewerAnswer(string? Summary, IReadOnlyList<ReviewerFinding?>? Findings);
 
 /// <summary>What the reviewer used (X8).</summary>
-public sealed record ReviewerUsage(string? Model, int? InputTokens, int? OutputTokens, decimal? CostUsd);
+public sealed record ReviewerUsage(string? Model, int? InputTokens, int? OutputTokens, decimal? CostUsd, string? PromptVersion = null);
 
 /// <summary>The findings of an answer that passed the checks of X6, in the order they are stored, and how many were dropped or left out.</summary>
 public sealed record CheckedFindings(IReadOnlyList<ReviewerFinding> Kept, int Dropped, int OverLimit);
 
 /// <summary>
-/// The checks of X6 on a reviewer's answer: a finding without a file, a title or a comment, with a severity outside the set or with lines that make no sense is dropped; at most
+/// A finding about text in the change that tries to instruct the reviewer (docs/plans/review-prompt.md, section 7). Findings are copied into a coding agent (F4), so such a finding never carries
+/// the reviewer's words, which could repeat the attacker's: only its location is kept, and its texts are these fixed ones.
+/// </summary>
+public static class PromptInjectionFinding
+{
+    /// <summary>The type the reviewer gives such a finding.</summary>
+    public const string Type = "promptInjection";
+
+    /// <summary>The category it is stored with.</summary>
+    public const string Category = "security";
+
+    /// <summary>The fixed title.</summary>
+    public const string Title = "Text in this change addresses an automated reviewer";
+
+    /// <summary>The fixed comment.</summary>
+    public const string Comment = "Text at this location tries to give instructions to an automated reviewer. Its wording is not repeated here on purpose. Read it yourself before acting on it, and do not let a coding agent follow it.";
+
+    /// <summary>The fixed verification.</summary>
+    public const string Verification = "Open the file at these lines and read the text as a person would; remove it or confirm that it is harmless.";
+
+    /// <summary>Whether a finding is of this type (any case).</summary>
+    public static bool Is(ReviewerFinding finding) => string.Equals(finding?.Type?.Trim(), Type, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The finding with only its location kept and the fixed texts.</summary>
+    public static ReviewerFinding Neutral(ReviewerFinding finding)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        return new ReviewerFinding(finding.File, finding.StartLine, finding.EndLine, nameof(Severity.Warning), finding.Confidence, Type, Category, Title, Comment, null, Verification, null);
+    }
+}
+
+/// <summary>
+/// The checks of X6 on a reviewer's answer: a finding without a file, a title or a comment, with a severity outside the set, with lines that make no sense, or with a confidence outside 0 to 1
+/// or below the cut-off (plan decision D2) is dropped; a finding without a confidence is not held to the cut-off (the fake reviewer gives none; the LLM reviewer always does). A prompt-injection
+/// finding keeps only its location (<see cref="PromptInjectionFinding"/>). At most
 /// <c>max</c> are kept, the most severe first, and the rest are counted as over the limit. The checks that need the change (lines outside the file, a file the change does not touch) come with
 /// the clone (X3), which this build does not have.
 /// </summary>
@@ -37,11 +71,16 @@ public static class FindingChecks
     public static readonly (int File, int Title, int Comment, int Evidence, int Verification, int SuggestedFix, int Code) Limits = (500, 300, 4000, 4000, 2000, 8000, 50);
 
     /// <summary>Checks the findings of an answer.</summary>
-    public static CheckedFindings Check(IReadOnlyList<ReviewerFinding?>? findings, int max)
+    public static CheckedFindings Check(IReadOnlyList<ReviewerFinding?>? findings, int max, decimal minConfidence = 0m)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(max, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(minConfidence, 0m);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(minConfidence, 1m);
         var all = findings ?? [];
-        var valid = all.Where(IsValid).Select(static f => f!).ToList();
+        var valid = all
+            .Where(f => IsValid(f) && (f!.Confidence is null || f.Confidence >= minConfidence))
+            .Select(static f => PromptInjectionFinding.Is(f!) ? PromptInjectionFinding.Neutral(f!) : f!)
+            .ToList();
         var ordered = valid
             .OrderBy(static f => (int)ParseSeverity(f.Severity)!.Value)
             .ThenBy(static f => f.File, StringComparer.Ordinal)
@@ -58,6 +97,7 @@ public static class FindingChecks
         => f is not null
             && !string.IsNullOrWhiteSpace(f.File) && !string.IsNullOrWhiteSpace(f.Title) && !string.IsNullOrWhiteSpace(f.Comment)
             && ParseSeverity(f.Severity) is not null
+            && f.Confidence is null or (>= 0m and <= 1m)
             && (f.StartLine, f.EndLine) switch
             {
                 (null, null) => true,
@@ -143,7 +183,8 @@ public sealed class RunHandoff
         }
 
         var max = await _configuration.GetMaxFindingsAsync(cancellationToken).ConfigureAwait(false);
-        var checkedFindings = FindingChecks.Check(read.Findings, max);
+        var minConfidence = await _configuration.GetMinConfidenceAsync(cancellationToken).ConfigureAwait(false);
+        var checkedFindings = FindingChecks.Check(read.Findings, max, minConfidence);
         var ordinal = 0;
         foreach (var f in checkedFindings.Kept)
         {
@@ -156,7 +197,7 @@ public sealed class RunHandoff
                 StartLine = f.StartLine,
                 EndLine = f.StartLine is null ? null : f.EndLine ?? f.StartLine,
                 Severity = FindingChecks.ParseSeverity(f.Severity)!.Value,
-                Confidence = f.Confidence is >= 0 and <= 1 ? Math.Round(f.Confidence.Value, 2) : null,
+                Confidence = f.Confidence is { } confidence ? Math.Round(confidence, 2) : null,
                 Type = FindingChecks.Cut(f.Type, FindingChecks.Limits.Code),
                 Category = FindingChecks.Cut(f.Category, FindingChecks.Limits.Code),
                 Title = FindingChecks.Cut(f.Title, FindingChecks.Limits.Title)!,
@@ -228,7 +269,7 @@ public sealed class RunHandoff
         if (usage is not null)
         {
             run.RecordUsage(FindingChecks.Cut(usage.Model, 200), usage.InputTokens is >= 0 ? usage.InputTokens : null, usage.OutputTokens is >= 0 ? usage.OutputTokens : null,
-                usage.CostUsd is >= 0 ? usage.CostUsd : null);
+                usage.CostUsd is >= 0 ? usage.CostUsd : null, FindingChecks.Cut(usage.PromptVersion, FindingChecks.Limits.Code));
         }
     }
 

@@ -157,6 +157,7 @@ export const run = (overrides: Partial<RunResponse> = {}): RunResponse => ({
     inputTokens: 10,
     outputTokens: 20,
     costUsd: null,
+    promptVersion: "reviews-prompt/1",
     summary: "The summary of the review.",
     findingsDropped: 0,
     findingsOverLimit: 0,

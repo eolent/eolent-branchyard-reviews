@@ -96,6 +96,7 @@ public sealed class ReviewsModel : IModuleModel
             e.Property(static x => x.ClaimedBy).HasMaxLength(200);
             e.Property(static x => x.Model).HasMaxLength(200);
             e.Property(static x => x.CostUsd).HasPrecision(12, 6);
+            e.Property(static x => x.PromptVersion).HasMaxLength(50);
             e.Property(static x => x.Summary).HasMaxLength(4000);
             e.Property(static x => x.Notes).HasMaxLength(1000);
             e.HasOne<ReviewRun>().WithMany().HasForeignKey(static x => new { x.TenantId, x.RepeatOfRunId }).HasPrincipalKey(static r => new { r.TenantId, r.Id }).OnDelete(DeleteBehavior.Restrict);

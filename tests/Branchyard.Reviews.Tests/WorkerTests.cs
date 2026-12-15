@@ -151,7 +151,7 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
     public async Task X6_findings_that_fail_the_checks_are_dropped_and_counted_and_the_limit_cuts_the_rest()
     {
         await using var setup = await SetupAsync(nameof(X6_findings_that_fail_the_checks_are_dropped_and_counted_and_the_limit_cuts_the_rest), static s =>
-            s.AddScoped<IReviewsConfiguration>(static _ => new FixedConfiguration(TimeSpan.FromMinutes(15), 2)));
+            s.AddScoped<IReviewsConfiguration>(static _ => new FixedConfiguration(TimeSpan.FromMinutes(15), 2, 0.8m)));
         var pullRequest = setup.PullRequest();
         await setup.CreatedAsync(pullRequest);
         var reviewer = new FakeReviewer(static _ => new ReviewerReply(JsonSerializer.SerializeToElement(new
@@ -171,6 +171,21 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
         Assert.Equal((RunStatus.Completed, 2, 1), (run.Status, run.FindingsDropped, run.FindingsOverLimit));
         var findings = await setup.Host.InTenantAsync(sp => sp.GetRequiredService<IReviewLookup>().GetFindingsAsync(run.Id, CancellationToken.None));
         Assert.Equal(["b.cs", "c.cs"], findings.Select(static f => f.File));
+    }
+
+    [Fact]
+    public async Task X8_the_run_records_the_version_of_the_reviewers_prompt()
+    {
+        await using var setup = await SetupAsync(nameof(X8_the_run_records_the_version_of_the_reviewers_prompt));
+        var pullRequest = setup.PullRequest();
+        await setup.CreatedAsync(pullRequest);
+        var reviewer = new FakeReviewer(static _ => new ReviewerReply(JsonSerializer.SerializeToElement(new { summary = "s", findings = Array.Empty<object>() }),
+            new Usage("m-1", 10, 20, null, ReviewPrompt.Version)));
+
+        Assert.Equal(TurnOutcome.Completed, await setup.Worker(reviewer).RunOnceAsync(CancellationToken.None));
+
+        var run = Assert.Single(await setup.Host.RunsAsync(pullRequest.Id));
+        Assert.Equal(("m-1", "reviews-prompt/1"), (run.Model, run.PromptVersion));
     }
 
     [Fact]
@@ -389,11 +404,13 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
         throw new TimeoutException("The condition did not hold within 15 seconds.");
     }
 
-    private sealed class FixedConfiguration(TimeSpan timeout, int maxFindings) : IReviewsConfiguration
+    private sealed class FixedConfiguration(TimeSpan timeout, int maxFindings, decimal minConfidence) : IReviewsConfiguration
     {
         public Task<TimeSpan> GetRunTimeoutAsync(CancellationToken cancellationToken) => Task.FromResult(timeout);
 
         public Task<int> GetMaxFindingsAsync(CancellationToken cancellationToken) => Task.FromResult(maxFindings);
+
+        public Task<decimal> GetMinConfidenceAsync(CancellationToken cancellationToken) => Task.FromResult(minConfidence);
     }
 
     /// <summary>A store whose <c>GetAsync</c> of one run fails, as a conflict or a dropped connection would.</summary>

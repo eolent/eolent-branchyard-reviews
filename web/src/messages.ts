@@ -15,6 +15,7 @@ export const reviewsMessages: Readonly<Record<string, Readonly<Record<string, st
         "reviews.field.created": "Asked",
         "reviews.field.head": "Commit",
         "reviews.field.project": "Project",
+        "reviews.field.promptVersion": "Prompt",
         "reviews.field.pullRequest": "Pull request",
         "reviews.field.severity": "Severity",
         "reviews.field.state": "State",
@@ -71,7 +72,7 @@ export const reviewsMessages: Readonly<Record<string, Readonly<Record<string, st
         "reviews.run.stopping": "Stopping",
         "reviews.run.seconds": "{count, plural, one {# second} other {# seconds}}",
         "reviews.run.leftOut":
-            "{dropped} findings were dropped as incomplete or invalid, and {overLimit} left out over the limit.",
+            "{dropped} findings were dropped as incomplete, invalid or below the confidence cut-off, and {overLimit} left out over the limit.",
         "reviews.run.cancel": "Cancel this run",
         "reviews.run.cancelled": "Run cancelled",
         "reviews.findings.title": "Findings",
@@ -139,6 +140,7 @@ export const reviewsMessages: Readonly<Record<string, Readonly<Record<string, st
         "reviews.field.created": "Vyžádáno",
         "reviews.field.head": "Commit",
         "reviews.field.project": "Projekt",
+        "reviews.field.promptVersion": "Prompt",
         "reviews.field.pullRequest": "Pull request",
         "reviews.field.severity": "Závažnost",
         "reviews.field.state": "Stav",
@@ -196,7 +198,7 @@ export const reviewsMessages: Readonly<Record<string, Readonly<Record<string, st
         "reviews.run.stopping": "Zastavuje se",
         "reviews.run.seconds": "{count, plural, one {# sekunda} few {# sekundy} other {# sekund}}",
         "reviews.run.leftOut":
-            "Vyřazená zjištění (neúplná nebo neplatná): {dropped}, vynechaná nad limit: {overLimit}.",
+            "Vyřazená zjištění (neúplná, neplatná nebo pod hranicí jistoty): {dropped}, vynechaná nad limit: {overLimit}.",
         "reviews.run.cancel": "Zrušit tento běh",
         "reviews.run.cancelled": "Běh zrušen",
         "reviews.findings.title": "Zjištění",
