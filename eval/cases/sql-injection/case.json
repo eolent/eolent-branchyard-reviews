@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "Builds SQL by concatenating a search text from the query string: a planted critical bug.",
+  "pullRequest": {
+    "title": "Search customers by name",
+    "description": "Adds a search box behind GET /customers?name=.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/CustomerQueries.cs",
+      "startLine": 15,
+      "endLine": 15,
+      "severity": "critical"
+    }
+  ]
+}

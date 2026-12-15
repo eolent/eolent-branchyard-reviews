@@ -1,0 +1,15 @@
+diff --git a/src/Users/UserService.cs b/src/Users/UserService.cs
+--- a/src/Users/UserService.cs
++++ b/src/Users/UserService.cs
+@@ -15,4 +15,11 @@ public interface IUserDb
+ public sealed class UserService(IUserDb db, TimeProvider time)
+ {
+     public async Task<User?> GetAsync(string id, CancellationToken ct) => await db.FindAsync(id, ct);
++
++    public async Task RecordSignInAsync(string id, CancellationToken ct)
++    {
++        var user = await db.FindAsync(id, ct) ?? throw new InvalidOperationException($"No user {id}.");
++        user.LastSignInAt = time.GetUtcNow();
++        db.SaveChangesAsync(ct);
++    }
+ }

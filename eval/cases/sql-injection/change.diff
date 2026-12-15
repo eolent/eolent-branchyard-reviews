@@ -1,0 +1,36 @@
+diff --git a/after/src/CustomerEndpoints.cs b/src/CustomerEndpoints.cs
+new file mode 100644
+--- /dev/null
++++ b/src/CustomerEndpoints.cs
+@@ -0,0 +1,10 @@
++namespace Shop.Customers;
++
++public static class CustomerEndpoints
++{
++    public static void Map(WebApplication app)
++    {
++        app.MapGet("/customers", (string? name, CustomerQueries q, CancellationToken ct) =>
++            name is null ? q.AllNamesAsync(ct) : q.SearchAsync(name, ct)).RequireAuthorization();
++    }
++}
+diff --git a/src/CustomerQueries.cs b/src/CustomerQueries.cs
+--- a/src/CustomerQueries.cs
++++ b/src/CustomerQueries.cs
+@@ -7,6 +7,17 @@ public sealed class CustomerQueries(NpgsqlDataSource db)
+     public async Task<List<string>> AllNamesAsync(CancellationToken ct)
+     {
+         await using var cmd = db.CreateCommand("SELECT name FROM customers ORDER BY name");
++        return await ReadNamesAsync(cmd, ct);
++    }
++
++    public async Task<List<string>> SearchAsync(string name, CancellationToken ct)
++    {
++        await using var cmd = db.CreateCommand("SELECT name FROM customers WHERE name LIKE '%" + name + "%' ORDER BY name");
++        return await ReadNamesAsync(cmd, ct);
++    }
++
++    private static async Task<List<string>> ReadNamesAsync(NpgsqlCommand cmd, CancellationToken ct)
++    {
+         var names = new List<string>();
+         await using var reader = await cmd.ExecuteReaderAsync(ct);
+         while (await reader.ReadAsync(ct))

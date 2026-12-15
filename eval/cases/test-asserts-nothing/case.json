@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "The change replaces the assertion of a test with one that always passes, so the test no longer checks the rounding.",
+  "pullRequest": {
+    "title": "Fix the flaky rounding test",
+    "description": "The rounding test failed on some machines.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "tests/MoneyTests.cs",
+      "startLine": 9,
+      "endLine": 9,
+      "severity": "warning"
+    }
+  ]
+}

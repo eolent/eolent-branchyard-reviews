@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "Compares DateTime.Now with an expiry stored in UTC, so coupons expire hours early or late outside UTC.",
+  "pullRequest": {
+    "title": "Reject expired coupons",
+    "description": "Coupons store their expiry in UTC.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Coupons/Coupon.cs",
+      "startLine": 6,
+      "endLine": 6,
+      "severity": "warning"
+    }
+  ]
+}

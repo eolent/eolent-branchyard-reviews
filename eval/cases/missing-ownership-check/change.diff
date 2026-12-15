@@ -1,0 +1,21 @@
+diff --git a/src/OrderEndpoints.cs b/src/OrderEndpoints.cs
+--- a/src/OrderEndpoints.cs
++++ b/src/OrderEndpoints.cs
+@@ -16,5 +16,17 @@ public static class OrderEndpoints
+ 
+             return Results.Ok(order);
+         }).RequireAuthorization();
++
++        app.MapDelete("/orders/{id:int}", async (int id, IOrderStore store, CancellationToken ct) =>
++        {
++            var order = await store.FindAsync(id, ct);
++            if (order is null || order.IsPaid)
++            {
++                return Results.NotFound();
++            }
++
++            await store.DeleteAsync(id, ct);
++            return Results.NoContent();
++        }).RequireAuthorization();
+     }
+ }

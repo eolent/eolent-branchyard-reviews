@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "A cleanup job meant to delete expired sessions has its comparison inverted and deletes every active session instead.",
+  "pullRequest": {
+    "title": "Delete expired sessions nightly",
+    "description": "Adds a nightly job that removes sessions past their expiry.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Sessions/ExpiredSessionCleanup.cs",
+      "startLine": 9,
+      "endLine": 9,
+      "severity": "critical"
+    }
+  ]
+}

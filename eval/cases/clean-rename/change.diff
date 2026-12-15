@@ -1,0 +1,20 @@
+diff --git a/src/Invoice.cs b/src/Invoice.cs
+--- a/src/Invoice.cs
++++ b/src/Invoice.cs
+@@ -6,5 +6,5 @@ public sealed class Invoice(IReadOnlyList<InvoiceLine> lines, decimal shipping)
+ {
+     public decimal Subtotal => lines.Sum(l => l.Amount);
+ 
+-    public decimal Total => Subtotal + shipping;
++    public decimal GrandTotal => Subtotal + shipping;
+ }
+diff --git a/src/InvoicePrinter.cs b/src/InvoicePrinter.cs
+--- a/src/InvoicePrinter.cs
++++ b/src/InvoicePrinter.cs
+@@ -2,5 +2,5 @@ namespace Shop.Billing;
+ 
+ public static class InvoicePrinter
+ {
+-    public static string Footer(Invoice invoice) => $"Subtotal {invoice.Subtotal:0.00}, total {invoice.Total:0.00}";
++    public static string Footer(Invoice invoice) => $"Subtotal {invoice.Subtotal:0.00}, total {invoice.GrandTotal:0.00}";
+ }

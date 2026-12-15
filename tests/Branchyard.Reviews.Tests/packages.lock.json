@@ -710,6 +710,13 @@
           "Eolent.Kernel": "[0.2.0-alpha.8, )"
         }
       },
+      "branchyard.reviews.eval": {
+        "type": "Project",
+        "dependencies": {
+          "Branchyard.Reviews.Application": "[1.0.0, )",
+          "Branchyard.Reviews.Worker": "[1.0.0, )"
+        }
+      },
       "branchyard.reviews.infrastructure": {
         "type": "Project",
         "dependencies": {

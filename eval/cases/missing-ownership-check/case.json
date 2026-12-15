@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "A new delete endpoint skips the ownership check every other order endpoint makes: any signed-in customer can delete another's order.",
+  "pullRequest": {
+    "title": "Let customers delete unpaid orders",
+    "description": "Customers asked to remove orders they will not pay.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/OrderEndpoints.cs",
+      "startLine": 20,
+      "endLine": 24,
+      "severity": "critical"
+    }
+  ]
+}

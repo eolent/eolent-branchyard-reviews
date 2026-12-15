@@ -1,0 +1,12 @@
+diff --git a/tests/MoneyTests.cs b/tests/MoneyTests.cs
+--- a/tests/MoneyTests.cs
++++ b/tests/MoneyTests.cs
+@@ -5,6 +5,7 @@ public sealed class MoneyTests
+     [Fact]
+     public void Rounds_half_away_from_zero()
+     {
+-        Assert.Equal(2.35m, Money.Round(2.345m));
++        var rounded = Money.Round(2.345m);
++        Assert.True(rounded == rounded);
+     }
+ }

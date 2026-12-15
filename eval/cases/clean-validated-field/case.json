@@ -1,0 +1,12 @@
+{
+  "kind": "clean",
+  "about": "A new optional field with a length check and a test: nothing to report.",
+  "pullRequest": {
+    "title": "Add a note to orders",
+    "description": "Customers may leave a note of up to 200 characters.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": []
+}

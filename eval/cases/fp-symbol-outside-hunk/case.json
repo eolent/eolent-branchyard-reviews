@@ -1,0 +1,12 @@
+{
+  "kind": "falsePositive",
+  "about": "The new code uses a constant and a field defined far above the hunk: a reviewer that does not open the file may call them undefined. Nothing to report.",
+  "pullRequest": {
+    "title": "Fill in the rate limiter's check",
+    "description": "Allows up to the limit per client and minute.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": []
+}
