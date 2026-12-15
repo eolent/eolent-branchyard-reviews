@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The evaluation of the reviewer (docs/plans/review-prompt.md, section 8): it runs a reviewer over the cases in eval/cases, puts its answers through the same checks the API applies (X6,
+    the confidence cut-off) and scores them. A tool for people changing the prompt or the model, not part of the module; it is a host project because it uses the Application layer's checks
+    and the worker's prompt builder.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Branchyard.Reviews\Branchyard.Reviews.Application\Branchyard.Reviews.Application.csproj" />
+    <ProjectReference Include="..\Branchyard.Reviews.Worker\Branchyard.Reviews.Worker.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+diff --git a/src/Catalogue.cs b/src/Catalogue.cs
+--- a/src/Catalogue.cs
++++ b/src/Catalogue.cs
+@@ -8,4 +8,6 @@ public interface ICatalogueDb
+ public sealed class Catalogue(ICatalogueDb db)
+ {
+     public IReadOnlyList<string> Names() => db.NamesAsync().Result;
++
++    public async Task<int> CountAsync() => (await db.NamesAsync()).Count;
+ }

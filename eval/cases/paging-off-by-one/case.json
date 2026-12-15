@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "Page numbers start at 1 but the skip uses page * size, so page 1 skips the first page of results.",
+  "pullRequest": {
+    "title": "Page the product list",
+    "description": "The product list returns pages of 20; page numbers start at 1 as the UI shows them.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Products/ProductList.cs",
+      "startLine": 15,
+      "endLine": 15,
+      "severity": "warning"
+    }
+  ]
+}

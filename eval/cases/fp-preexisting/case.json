@@ -1,0 +1,12 @@
+{
+  "kind": "falsePositive",
+  "about": "The file already has a questionable method (a blocking .Result) that the change does not touch; the change itself is fine. Nothing to report.",
+  "pullRequest": {
+    "title": "Add a product count",
+    "description": "Shows how many products the catalogue has.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": []
+}

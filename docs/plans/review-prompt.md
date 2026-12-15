@@ -91,7 +91,7 @@ Do not report: style and formatting; naming taste; missing comments or docs (unl
 
 1. This plan.
 2. Prompt files (system prompt, check prompt, blocks) as embedded resources + the builder + unit tests; the run's `promptVersion` column (ERD and PRD X8 updated); the setting `Reviews.MinConfidencePercent` with the cut-off and the `promptInjection` texts in the API's checks (X6); fake reviewer unchanged. `Reviews.MaxChecksPerRun` moves to step 4.
-3. Evaluation set and runner.
+3. Evaluation set and runner. **3a**: the made-up cases (`eval/cases`), the scoring and a runner over recorded answers (`src/Branchyard.Reviews.Eval`, [eval/README.md](../../eval/README.md)). **3b**: the model client and its read-only tools, so the runner runs a model; then real merged pull requests of the public Eolent repositories (the commits before and after, with what their reviews found and what was fixed) join the made-up cases.
 4. The LLM reviewer itself (cloning and the endpoint, the next build) uses them; switch-over only after the evaluation passes the bar of D6.
 
 ## 10. Decisions

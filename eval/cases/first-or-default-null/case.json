@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "FirstOrDefault can return null for an unknown code, and the next line dereferences it.",
+  "pullRequest": {
+    "title": "Show the discount name on the receipt",
+    "description": "The receipt prints the name of the discount code used.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Receipts/Discounts.cs",
+      "startLine": 13,
+      "endLine": 13,
+      "severity": "warning"
+    }
+  ]
+}

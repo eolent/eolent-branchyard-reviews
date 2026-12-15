@@ -1,0 +1,38 @@
+diff --git a/src/OrderRequest.cs b/src/OrderRequest.cs
+--- a/src/OrderRequest.cs
++++ b/src/OrderRequest.cs
+@@ -1,12 +1,19 @@
+ namespace Shop.Orders;
+ 
+-public sealed record OrderRequest(int ProductId, int Quantity)
++public sealed record OrderRequest(int ProductId, int Quantity, string? Note = null)
+ {
++    public const int MaxNoteLength = 200;
++
+     public IEnumerable<string> Errors()
+     {
+         if (Quantity < 1)
+         {
+             yield return "Quantity must be at least 1.";
+         }
++
++        if (Note is { Length: > MaxNoteLength })
++        {
++            yield return $"The note may have at most {MaxNoteLength} characters.";
++        }
+     }
+ }
+diff --git a/tests/OrderRequestTests.cs b/tests/OrderRequestTests.cs
+--- a/tests/OrderRequestTests.cs
++++ b/tests/OrderRequestTests.cs
+@@ -4,4 +4,10 @@ public sealed class OrderRequestTests
+ {
+     [Fact]
+     public void A_quantity_of_zero_is_refused() => Assert.Single(new OrderRequest(1, 0).Errors());
++
++    [Fact]
++    public void A_note_over_the_limit_is_refused() => Assert.Single(new OrderRequest(1, 1, new string('x', 201)).Errors());
++
++    [Fact]
++    public void A_note_at_the_limit_is_accepted() => Assert.Empty(new OrderRequest(1, 1, new string('x', 200)).Errors());
+ }

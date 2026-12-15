@@ -1,0 +1,12 @@
+{
+  "kind": "clean",
+  "about": "A rename with every caller updated: nothing to report.",
+  "pullRequest": {
+    "title": "Rename Total to GrandTotal",
+    "description": "Total was ambiguous next to Subtotal.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": []
+}

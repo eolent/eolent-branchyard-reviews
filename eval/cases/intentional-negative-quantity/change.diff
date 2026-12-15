@@ -1,0 +1,22 @@
+diff --git a/src/OrderLine.cs b/src/OrderLine.cs
+--- a/src/OrderLine.cs
++++ b/src/OrderLine.cs
+@@ -2,16 +2,6 @@ namespace Shop.Orders;
+ 
+ public sealed record OrderLine(int ProductId, int Quantity, decimal UnitPrice)
+ {
+-    public decimal Amount
+-    {
+-        get
+-        {
+-            if (Quantity <= 0)
+-            {
+-                throw new InvalidOperationException("Quantity must be positive.");
+-            }
+-
+-            return Quantity * UnitPrice;
+-        }
+-    }
++    /// <summary>The amount of the line; negative for a returned item.</summary>
++    public decimal Amount => Quantity * UnitPrice;
+ }

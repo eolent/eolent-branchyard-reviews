@@ -1,0 +1,75 @@
+diff --git a/src/Reports/Formats.cs b/src/Reports/Formats.cs
+--- a/src/Reports/Formats.cs
++++ b/src/Reports/Formats.cs
+@@ -5,4 +5,61 @@ public static class Formats
+     public static string Label1(decimal v) => $"Item 1: {v:0.00}";
+     public static string Label2(decimal v) => $"Item 2: {v:0.00}";
+     public static string Label3(decimal v) => $"Item 3: {v:0.00}";
++    public static string Label4(decimal v) => $"Item 4: {v:0.00}";
++    public static string Label5(decimal v) => $"Item 5: {v:0.00}";
++    public static string Label6(decimal v) => $"Item 6: {v:0.00}";
++    public static string Label7(decimal v) => $"Item 7: {v:0.00}";
++    public static string Label8(decimal v) => $"Item 8: {v:0.00}";
++    public static string Label9(decimal v) => $"Item 9: {v:0.00}";
++    public static string Label10(decimal v) => $"Item 10: {v:0.00}";
++    public static string Label11(decimal v) => $"Item 11: {v:0.00}";
++    public static string Label12(decimal v) => $"Item 12: {v:0.00}";
++    public static string Label13(decimal v) => $"Item 13: {v:0.00}";
++    public static string Label14(decimal v) => $"Item 14: {v:0.00}";
++    public static string Label15(decimal v) => $"Item 15: {v:0.00}";
++    public static string Label16(decimal v) => $"Item 16: {v:0.00}";
++    public static string Label17(decimal v) => $"Item 17: {v:0.00}";
++    public static string Label18(decimal v) => $"Item 18: {v:0.00}";
++    public static string Label19(decimal v) => $"Item 19: {v:0.00}";
++    public static string Label20(decimal v) => $"Item 20: {v:0.00}";
++    public static string Label21(decimal v) => $"Item 21: {v:0.00}";
++    public static string Label22(decimal v) => $"Item 22: {v:0.00}";
++    public static string Label23(decimal v) => $"Item 23: {v:0.00}";
++    public static string Label24(decimal v) => $"Item 24: {v:0.00}";
++    public static string Label25(decimal v) => $"Item 25: {v:0.00}";
++    public static string Label26(decimal v) => $"Item 26: {v:0.00}";
++    public static string Label27(decimal v) => $"Item 27: {v:0.00}";
++    public static string Label28(decimal v) => $"Item 28: {v:0.00}";
++    public static string Label29(decimal v) => $"Item 29: {v:0.00}";
++    public static string Label30(decimal v) => $"Item 30: {v:0.00}";
++    public static string Label31(decimal v) => $"Item 31: {v:0.00}";
++    public static string Label32(decimal v) => $"Item 32: {v:0.00}";
++    public static string Label33(decimal v) => $"Item 33: {v:0.00}";
++    public static string Label34(decimal v) => $"Item 34: {v:0.00}";
++    public static string Label35(decimal v) => $"Item 35: {v:0.00}";
++    public static string Label36(decimal v) => $"Item 36: {v:0.00}";
++    public static string Label37(decimal v) => $"Item 37: {v:0.00}";
++    public static string Label38(decimal v) => $"Item 38: {v:0.00}";
++    public static string Label39(decimal v) => $"Item 39: {v:0.00}";
++    public static string Label40(decimal v) => $"Item 40: {v:0.00}";
++    public static string Label41(decimal v) => $"Item 41: {v:0.00}";
++    public static string Label42(decimal v) => $"Item 42: {v:0.00}";
++    public static string Label43(decimal v) => $"Item 43: {v:0.00}";
++    public static string Label44(decimal v) => $"Item 44: {v:0.00}";
++    public static string Label45(decimal v) => $"Item 45: {v:0.00}";
++    public static string Label46(decimal v) => $"Item 46: {v:0.00}";
++    public static string Label47(decimal v) => $"Item 47: {v:0.00}";
++    public static string Label48(decimal v) => $"Item 48: {v:0.00}";
++    public static string Label49(decimal v) => $"Item 49: {v:0.00}";
++    public static string Label50(decimal v) => $"Item 50: {v:0.00}";
++    public static string Label51(decimal v) => $"Item 51: {v:0.00}";
++    public static string Label52(decimal v) => $"Item 52: {v:0.00}";
++    public static string Label53(decimal v) => $"Item 53: {v:0.00}";
++    public static string Label54(decimal v) => $"Item 54: {v:0.00}";
++    public static string Label55(decimal v) => $"Item 55: {v:0.00}";
++    public static string Label56(decimal v) => $"Item 56: {v:0.00}";
++    public static string Label57(decimal v) => $"Item 57: {v:0.00}";
++    public static string Label58(decimal v) => $"Item 58: {v:0.00}";
++    public static string Label59(decimal v) => $"Item 59: {v:0.00}";
++    public static string Label60(decimal v) => $"Item 60: {v:0.00}";
+ }
+diff --git a/src/Reports/Summary.cs b/src/Reports/Summary.cs
+--- a/src/Reports/Summary.cs
++++ b/src/Reports/Summary.cs
+@@ -2,4 +2,6 @@ namespace Shop.Reports;
+ 
+ public static class Summary
+ {
++    /// <summary>The average value of the orders of a day; a day may have no orders.</summary>
++    public static decimal AverageOrder(IReadOnlyList<decimal> orderTotals) => orderTotals.Sum() / orderTotals.Count;
+ }

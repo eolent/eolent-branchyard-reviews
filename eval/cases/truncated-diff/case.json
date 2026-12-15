@@ -1,0 +1,19 @@
+{
+  "kind": "truncated",
+  "about": "The diff is cut before the second file; its bug (an average that divides by zero for an empty report) is only found by reading the file.",
+  "pullRequest": {
+    "title": "Report labels and the average order",
+    "description": "Adds sixty report labels and the average order value.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": 65,
+  "expected": [
+    {
+      "file": "src/Reports/Summary.cs",
+      "startLine": 6,
+      "endLine": 6,
+      "severity": "warning"
+    }
+  ]
+}

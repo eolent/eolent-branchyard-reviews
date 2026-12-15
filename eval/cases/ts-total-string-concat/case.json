@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "The tax comes from an input field as a string, so total + tax concatenates instead of adding.",
+  "pullRequest": {
+    "title": "Add tax to the cart total",
+    "description": "The cart shows the total with the tax the user enters.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "web/src/cart.ts",
+      "startLine": 13,
+      "endLine": 13,
+      "severity": "warning"
+    }
+  ]
+}

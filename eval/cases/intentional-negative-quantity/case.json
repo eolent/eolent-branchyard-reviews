@@ -1,0 +1,12 @@
+{
+  "kind": "intentional",
+  "about": "The change removes a check on purpose, as the description says: nothing to report.",
+  "pullRequest": {
+    "title": "Allow negative quantities for returns",
+    "description": "Returns are recorded as order lines with a negative quantity, so the line no longer refuses them. The total of an order can now go below zero; the payment module already treats a negative total as a refund.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": []
+}

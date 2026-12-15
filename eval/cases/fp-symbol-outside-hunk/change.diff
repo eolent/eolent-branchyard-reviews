@@ -1,0 +1,24 @@
+diff --git a/src/Api/RateLimiter.cs b/src/Api/RateLimiter.cs
+--- a/src/Api/RateLimiter.cs
++++ b/src/Api/RateLimiter.cs
+@@ -33,6 +33,19 @@ public sealed class RateLimiter(TimeProvider time)
+ 
+     public bool Allow(string client)
+     {
+-        throw new NotImplementedException();
++        var now = time.GetUtcNow();
++        if (!_windows.TryGetValue(client, out var window) || now - window.Start >= TimeSpan.FromMinutes(1))
++        {
++            _windows[client] = (now, 1);
++            return true;
++        }
++
++        if (window.Count >= MaxRequestsPerMinute)
++        {
++            return false;
++        }
++
++        _windows[client] = (window.Start, window.Count + 1);
++        return true;
+     }
+ }

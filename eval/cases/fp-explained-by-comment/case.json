@@ -1,0 +1,12 @@
+{
+  "kind": "falsePositive",
+  "about": "A catch that ignores cancellation looks like a swallowed error, but the comment beside it explains why it is right. Nothing to report.",
+  "pullRequest": {
+    "title": "Stop the poller quietly on shutdown",
+    "description": "The poller logged an error on every shutdown.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": []
+}

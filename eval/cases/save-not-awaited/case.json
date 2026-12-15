@@ -1,0 +1,19 @@
+{
+  "kind": "bug",
+  "about": "SaveChangesAsync is called without await, so the method returns before the change is saved and errors are lost.",
+  "pullRequest": {
+    "title": "Record the last sign-in time",
+    "description": "Stores when a user last signed in.",
+    "sourceBranch": "feature",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Users/UserService.cs",
+      "startLine": 23,
+      "endLine": 23,
+      "severity": "warning"
+    }
+  ]
+}
