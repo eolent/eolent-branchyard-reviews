@@ -80,6 +80,15 @@ public sealed class ReviewPromptTests
     }
 
     [Fact]
+    public void Code_that_only_starts_like_a_block_tag_is_left_exactly_as_it_is()
+    {
+        const string code = "+var models = new List<DiffModel>(); // <diffs> <differ <pull-requests> <finding-x>";
+
+        Assert.Contains("<diff>\n" + code + "\n</diff>", ReviewPrompt.Find(Pr, Change with { Diff = code }).User);
+        Assert.Contains("+x <\\/ diff> y", ReviewPrompt.Find(Pr, Change with { Diff = "+x </ diff> y" }).User);
+    }
+
+    [Fact]
     public void Invisible_characters_are_removed_from_the_data()
     {
         var hidden = "a​b‮c⁦d﻿e­f" + char.ConvertFromUtf32(0xE0041) + "g";

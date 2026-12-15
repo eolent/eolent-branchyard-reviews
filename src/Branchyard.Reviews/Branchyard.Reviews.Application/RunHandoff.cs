@@ -47,6 +47,9 @@ public static class PromptInjectionFinding
     /// <summary>The fixed verification.</summary>
     public const string Verification = "Open the file at these lines and read the text as a person would; remove it or confirm that it is harmless.";
 
+    /// <summary>The file a finding of this type names when the reviewer's file is not a plain path.</summary>
+    public const string UnknownFile = "(unknown file)";
+
     /// <summary>Whether a finding is of this type (any case).</summary>
     public static bool Is(ReviewerFinding finding) => string.Equals(finding?.Type?.Trim(), Type, StringComparison.OrdinalIgnoreCase);
 
@@ -54,8 +57,17 @@ public static class PromptInjectionFinding
     public static ReviewerFinding Neutral(ReviewerFinding finding)
     {
         ArgumentNullException.ThrowIfNull(finding);
-        return new ReviewerFinding(finding.File, finding.StartLine, finding.EndLine, nameof(Severity.Warning), finding.Confidence, Type, Category, Title, Comment, null, Verification, null);
+        // The file is the reviewer's wording too. Until it is checked against the files the change touches (that needs the clone), only a plain path is kept; anything else, which could carry
+        // an instruction, is replaced, and the lines go with it.
+        return IsPlainPath(finding.File)
+            ? new ReviewerFinding(finding.File, finding.StartLine, finding.EndLine, nameof(Severity.Warning), finding.Confidence, Type, Category, Title, Comment, null, Verification, null)
+            : new ReviewerFinding(UnknownFile, null, null, nameof(Severity.Warning), finding.Confidence, Type, Category, Title, Comment, null, Verification, null);
     }
+
+    /// <summary>A path of letters, digits and <c>. _ - / @ +</c> only, at most 260 characters, with no <c>..</c> part: what a repository path normally is, and too narrow to hold a sentence.</summary>
+    public static bool IsPlainPath(string? file)
+        => !string.IsNullOrEmpty(file) && file.Length <= 260 && !file.Split('/').Contains("..")
+            && file.All(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '/' or '@' or '+');
 }
 
 /// <summary>
