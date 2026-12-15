@@ -141,6 +141,19 @@ public sealed class ClaudeReviewerTests : IDisposable
         Assert.True(e.Usage.CostUsd > 0);
     }
 
+    [Fact]
+    public async Task A_check_that_fails_fails_the_review_with_the_usage_of_every_session()
+    {
+        var api = new FakeMessagesApi(r => !IsCheck(r)
+            ? Answer("""{"summary": "s", "findings": [{"file": "Export.cs", "title": "one", "comment": "c", "confidence": 0.9}, {"file": "Export.cs", "title": "two", "comment": "c", "confidence": 0.9}]}""")
+            : Title(r).Contains("two", StringComparison.Ordinal) ? Message([], "refusal") : Answer("""{"decision": "keep", "confidence": 0.9}"""));
+
+        var e = await Assert.ThrowsAsync<ReviewerFailedException>(() => Reviewer(api).ReviewAsync(PullRequest,
+            ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None));
+
+        Assert.Equal(("reviewerError", 3 * 1300, 3 * 500), (e.ReasonCode, e.Usage!.InputTokens, e.Usage.OutputTokens));
+    }
+
     [Theory]
     [InlineData("""{"a": 1}""", true)]
     [InlineData("""text ```json {"a": {"b": 2}} ``` more""", true)]

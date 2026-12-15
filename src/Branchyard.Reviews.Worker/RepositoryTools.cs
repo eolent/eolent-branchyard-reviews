@@ -87,6 +87,11 @@ public sealed class RepositoryTools
         {
             return (e.Message, true);
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Not the exception's message: it holds the path on this machine.
+            return ("The tool could not read that path.", true);
+        }
     }
 
     /// <summary><c>read_file</c>.</summary>
@@ -105,6 +110,11 @@ public sealed class RepositoryTools
         if (start > lines.Length)
         {
             throw new ToolException($"{path} has {lines.Length} lines.");
+        }
+
+        if (end < start)
+        {
+            throw new ToolException("end_line is before start_line.");
         }
 
         var text = new StringBuilder();

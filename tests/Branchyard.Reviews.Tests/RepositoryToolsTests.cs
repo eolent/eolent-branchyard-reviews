@@ -93,8 +93,27 @@ public sealed class RepositoryToolsTests : IDisposable
         Assert.True(_tools.Run("grep", Input(("pattern", "("))).IsError);
         Assert.True(_tools.Run("grep", Input()).IsError);
         Assert.True(_tools.Run("read_file", Input(("path", "src/App/Big.cs"), ("start_line", "x"))).IsError);
+        Assert.True(_tools.Run("read_file", Input(("path", "src/App/Big.cs"), ("start_line", 20), ("end_line", 10))).IsError);
         Assert.True(_tools.Run("delete_file", Input(("path", "src/App/Big.cs"))).IsError);
         Assert.True(File.Exists(Path.Combine(_root, "src", "App", "Big.cs")));
+    }
+
+    [Fact]
+    public void A_file_the_process_cannot_read_is_an_error_answer_without_the_path_on_this_machine()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            return;
+        }
+
+        var file = Path.Combine(_root, "src", "App", "Big.cs");
+        File.SetUnixFileMode(file, UnixFileMode.None);
+
+        foreach (var (text, isError) in new[] { _tools.Run("read_file", Input(("path", "src/App/Big.cs"))), _tools.Run("grep", Input(("pattern", "line"))) })
+        {
+            Assert.True(isError);
+            Assert.DoesNotContain(_root, text, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
