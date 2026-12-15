@@ -375,6 +375,7 @@ export interface operations {
                             inputTokens: number | null;
                             outputTokens: number | null;
                             costUsd: number | null;
+                            promptVersion: string | null;
                             summary: string | null;
                             findingsDropped: number;
                             findingsOverLimit: number;
@@ -477,6 +478,7 @@ export interface operations {
                         inputTokens: number | null;
                         outputTokens: number | null;
                         costUsd: number | null;
+                        promptVersion: string | null;
                         summary: string | null;
                         findingsDropped: number;
                         findingsOverLimit: number;
@@ -587,6 +589,7 @@ export interface operations {
                         inputTokens: number | null;
                         outputTokens: number | null;
                         costUsd: number | null;
+                        promptVersion: string | null;
                         summary: string | null;
                         findingsDropped: number;
                         findingsOverLimit: number;
@@ -688,6 +691,7 @@ export interface operations {
                         inputTokens: number | null;
                         outputTokens: number | null;
                         costUsd: number | null;
+                        promptVersion: string | null;
                         summary: string | null;
                         findingsDropped: number;
                         findingsOverLimit: number;

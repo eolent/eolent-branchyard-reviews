@@ -50,7 +50,7 @@ Sources (read 2026-12-14; techniques only, no text reused):
 
 **Pass 1, find.** One agent session with read-only tools (`read_file`, `grep`, `list_files`; X3: nothing runs). Input: system prompt (fixed, ours), then a user message with the PR metadata, the change index, the diff, repository instructions and earlier findings, each in a fenced, labelled block. Output: candidate findings **without** a suggested fix (research: asking for a fix while judging raises wrong judgements), each with a pass-1 confidence; pass 1 reports candidates from 0.6 up, so a plausible problem it could not prove still reaches the check.
 
-**Pass 2, check.** For each candidate, a fresh session (same tools, no pass-1 history) gets the finding, the file around it and the PR intent, and answers `keep` or `drop` with a reason, a confidence, and for kept ones the `verification` text and a `suggestedFix` (only when it fully fixes the issue, at most ~10 lines). Candidates are checked in parallel, at most 20 per run (setting `Reviews.MaxChecksPerRun`); candidates over that are left out, most severe first, and counted.
+**Pass 2, check.** For each candidate, a fresh session (same tools, no pass-1 history) gets the finding, the file around it and the PR intent, and answers `keep` or `drop` with a reason, a confidence, and for kept ones the `verification` text and a `suggestedFix` (only when it fully fixes the issue, at most ~10 lines). Candidates are checked in parallel, at most 20 per run (a setting, `Reviews.MaxChecksPerRun`, that comes with the LLM reviewer in step 4, because the worker learns a run's settings from the API then); candidates over that are left out, most severe first, and counted.
 
 **Code filters** (extend X6): before pass 2, drop a candidate whose pass-1 confidence is below 0.6 (no check call is spent on it); after pass 2, keep only findings the check kept with a **pass-2 confidence** of at least the cut-off (D2: the cut-off applies to the checked confidence only, never to pass 1's); drop a location that does not overlap a changed line; drop a finding in a path matched by an ignore list (lock files, generated code, vendored code); count every drop on the run.
 
@@ -71,7 +71,7 @@ Do not report: style and formatting; naming taste; missing comments or docs (unl
 ## 6. Severity, confidence, earlier rounds
 
 - Severity: `critical` = crash, data loss, security breach, with a realistic trigger; `warning` = a real bug or a broken rule that will bite; `info` = a real defect with a small effect. `nitpick` stays in the schema (X6 accepts it) but the prompt never asks for it (D3).
-- Confidence 0..1 anchored: 0.9+ proved by code you read, nothing left to assume; 0.8 proved by the code you read, with doubt left only about what the repository cannot show (bar item 4); 0.6 plausible, something the repository could show is still unchecked (a pass-1 candidate only, never kept); below that not reported at all. Cut-off setting `Reviews.MinConfidence`, default 0.8, enforced in code.
+- Confidence 0..1 anchored: 0.9+ proved by code you read, nothing left to assume; 0.8 proved by the code you read, with doubt left only about what the repository cannot show (bar item 4); 0.6 plausible, something the repository could show is still unchecked (a pass-1 candidate only, never kept); below that not reported at all. Cut-off setting `Reviews.MinConfidencePercent` (settings hold whole numbers), default 80, enforced by the API (X6).
 - Another round (R2): the run gets the **unresolved** findings of the previous completed run of the pull request (title, location, comment). Restate one only if the concern is still in the code; resolved findings are not shown and are not repeated unless the code brings the problem back. Same concern = same title, so the screen can show it as carried over (later).
 
 ## 7. Repository instructions and safety
@@ -90,14 +90,14 @@ Do not report: style and formatting; naming taste; missing comments or docs (unl
 ## 9. Steps (each a PR)
 
 1. This plan.
-2. Prompt files (system prompt, check prompt, blocks) as embedded resources + the builder + unit tests; the run's `promptVersion` column (ERD and PRD X8 updated); settings `Reviews.MinConfidence` and `Reviews.MaxChecksPerRun`; fake reviewer unchanged.
+2. Prompt files (system prompt, check prompt, blocks) as embedded resources + the builder + unit tests; the run's `promptVersion` column (ERD and PRD X8 updated); the setting `Reviews.MinConfidencePercent` with the cut-off and the `promptInjection` texts in the API's checks (X6); fake reviewer unchanged. `Reviews.MaxChecksPerRun` moves to step 4.
 3. Evaluation set and runner.
 4. The LLM reviewer itself (cloning and the endpoint, the next build) uses them; switch-over only after the evaluation passes the bar of D6.
 
 ## 10. Decisions
 
 - **D1** The check pass is one fresh session per finding, at most 20 per run.
-- **D2** The confidence cut-off is 0.8 (setting `Reviews.MinConfidence`).
+- **D2** The confidence cut-off is 0.8 (setting `Reviews.MinConfidencePercent`, 80).
 - **D3** `nitpick` is never asked for; the value stays valid in the schema.
 - **D4** `AGENTS.md` and `CLAUDE.md` of the target branch are repository rules, next to `.reviewbot.yaml`.
 - **D5** Each run records the prompt version in a new column `promptVersion`.

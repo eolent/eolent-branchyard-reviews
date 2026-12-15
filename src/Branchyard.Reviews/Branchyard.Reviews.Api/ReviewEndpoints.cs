@@ -30,7 +30,7 @@ public sealed record RequestReviewRun(Guid PullRequestId);
 /// <summary>A run as the API shows it. The worker's instance and heartbeat are left out: they are the worker's bookkeeping.</summary>
 public sealed record ReviewRunResponse(Guid Id, Guid ProjectId, Guid PullRequestId, int PullRequestNumber, string HeadCommit, string? TargetBranch, string? BaseCommit, bool IsFromFork,
     string Trigger, string TriggerSource, Guid? RequestedBy, string Status, string? ReasonCode, int Attempt, Guid? RepeatOfRunId, bool StopRequested, string? Model, int? InputTokens,
-    int? OutputTokens, decimal? CostUsd, string? Summary, int FindingsDropped, int FindingsOverLimit, string? Notes, DateTimeOffset? QueuedAt, DateTimeOffset? StartedAt,
+    int? OutputTokens, decimal? CostUsd, string? PromptVersion, string? Summary, int FindingsDropped, int FindingsOverLimit, string? Notes, DateTimeOffset? QueuedAt, DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt, string Version, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
 /// <summary>The newest runs of a pull request (at most 100), newest first; <paramref name="HasMore"/> says that older runs exist and are not listed.</summary>
@@ -136,7 +136,7 @@ public static class ReviewEndpoints
     {
         ArgumentNullException.ThrowIfNull(r);
         return new(r.Id, r.ProjectId, r.PullRequestId, r.PullRequestNumber, r.HeadCommit, r.TargetBranch, r.BaseCommit, r.IsFromFork, Codes.Of(r.Trigger), Codes.Of(r.TriggerSource),
-            r.RequestedBy, Codes.Of(r.Status), r.ReasonCode, r.Attempt, r.RepeatOfRunId, r.StopRequested, r.Model, r.InputTokens, r.OutputTokens, r.CostUsd, r.Summary, r.FindingsDropped,
+            r.RequestedBy, Codes.Of(r.Status), r.ReasonCode, r.Attempt, r.RepeatOfRunId, r.StopRequested, r.Model, r.InputTokens, r.OutputTokens, r.CostUsd, r.PromptVersion, r.Summary, r.FindingsDropped,
             r.FindingsOverLimit, r.Notes, r.QueuedAt, r.StartedAt, r.FinishedAt, r.Version, r.CreatedAt, r.UpdatedAt);
     }
 

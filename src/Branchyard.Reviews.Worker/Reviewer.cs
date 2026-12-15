@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 
 namespace Branchyard.Reviews.Worker;
 
-/// <summary>What a reviewer used (X8).</summary>
-public sealed record Usage(string? Model, int? InputTokens, int? OutputTokens, decimal? CostUsd);
+/// <summary>What a reviewer used (X8): the model, the tokens, the cost and the version of its prompt (<see cref="ReviewPrompt.Version"/>; null for the fake reviewer, which has none).</summary>
+public sealed record Usage(string? Model, int? InputTokens, int? OutputTokens, decimal? CostUsd, string? PromptVersion = null);
 
 /// <summary>A reviewer's answer as it came, before any check: the API checks it (X6), the worker does not.</summary>
 /// <param name="Answer">The answer, a JSON object with <c>summary</c> and <c>findings</c>.</param>

@@ -211,6 +211,9 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
     /// <summary>The cost, when the endpoint reports it (X8).</summary>
     public decimal? CostUsd { get; set; }
 
+    /// <summary>The version of the reviewer's prompt (X8, for example <c>reviews-prompt/1</c>); null for a reviewer that uses none, such as the fake one.</summary>
+    public string? PromptVersion { get; set; }
+
     /// <summary>The reviewer's summary of a completed run.</summary>
     public string? Summary { get; set; }
 
@@ -266,7 +269,7 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
     }
 
     /// <summary>What the reviewer used (X8); kept whatever the run's end.</summary>
-    public void RecordUsage(string? model, int? inputTokens, int? outputTokens, decimal? costUsd)
+    public void RecordUsage(string? model, int? inputTokens, int? outputTokens, decimal? costUsd, string? promptVersion = null)
     {
         if (inputTokens < 0 || outputTokens < 0 || costUsd < 0)
         {
@@ -277,6 +280,7 @@ public sealed class ReviewRun : ITenantScoped, IVersioned
         InputTokens = inputTokens ?? InputTokens;
         OutputTokens = outputTokens ?? OutputTokens;
         CostUsd = costUsd ?? CostUsd;
+        PromptVersion = string.IsNullOrWhiteSpace(promptVersion) ? PromptVersion : promptVersion.Trim();
     }
 
     /// <summary>A newer head was asked for (R5): a waiting or queued run is superseded at once, a running one is told to stop and ends when its worker notices.</summary>

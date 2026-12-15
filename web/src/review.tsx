@@ -310,6 +310,7 @@ function RunCard(props: {
                         </Detail>
                         <Detail label={t("reviews.target.model")}>{run.model ?? "-"}</Detail>
                         <Detail label={t("reviews.field.attempt")}>{String(run.attempt)}</Detail>
+                        <Detail label={t("reviews.field.promptVersion")}>{run.promptVersion ?? "-"}</Detail>
                         <Detail label={t("reviews.field.tokens")}>
                             {run.inputTokens === null && run.outputTokens === null
                                 ? "-"

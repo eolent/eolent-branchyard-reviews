@@ -91,6 +91,14 @@
       "valueType": "integer",
       "default": 30,
       "scope": "tenant"
+    },
+    {
+      "name": "Reviews.MinConfidencePercent",
+      "displayName": "Confidence cut-off (percent)",
+      "description": "A finding whose confidence is below this percentage is dropped and counted. Findings without a confidence are kept.",
+      "valueType": "integer",
+      "default": 80,
+      "scope": "tenant"
     }
   ],
   "entities": [

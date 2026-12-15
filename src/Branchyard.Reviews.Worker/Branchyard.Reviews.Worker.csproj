@@ -9,6 +9,11 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <!-- The prompts of the LLM reviewer (docs/plans/review-prompt.md), shipped inside the worker so a run uses exactly the text of its build. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\*.md" LogicalName="Branchyard.Reviews.Worker.Prompts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Http" />

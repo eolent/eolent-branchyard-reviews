@@ -105,6 +105,7 @@ describe("F1 to F4 the review page", () => {
             "https://code.example.test/o/r/pull/7",
         );
         expect(screen.getByText("42 seconds")).toBeTruthy();
+        expect(screen.getByText("reviews-prompt/1")).toBeTruthy();
     });
 
     it("shows another run when asked, with the reason it ended", async () => {

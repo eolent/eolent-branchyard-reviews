@@ -76,6 +76,7 @@ A target is never deleted while a run names its project (T4); the module refuses
 | `model` | text(200) | yes | The model asked (X8) |
 | `inputTokens`, `outputTokens` | int | yes | X8 |
 | `costUsd` | numeric(12,6) | yes | X8, when the endpoint reports it |
+| `promptVersion` | varchar(50) | yes | X8, the version of the reviewer's prompt (`reviews-prompt/1`); null for a reviewer without one |
 | `summary` | text(4000) | yes | The reviewer's summary of a completed run |
 | `findingsDropped` | int | no | X6, the findings of the answer that failed the checks |
 | `findingsOverLimit` | int | no | X6, the valid findings left out over the limit of 50; more than 0 means the list was cut |
