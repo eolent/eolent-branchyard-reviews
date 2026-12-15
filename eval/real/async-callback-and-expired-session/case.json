@@ -1,0 +1,49 @@
+{
+  "kind": "bug",
+  "about": "Two bugs: the rejection of an async callback escapes the try; and a stored session that expired before a reload does not count as ended. Accepted: signing out removes the stored user before the redirect, which counts as an ended session too.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 66,
+    "base": "8ee28abe5a00c82fa2501faf1448649774bff4c9",
+    "head": "6a7e35abcdae1bc6b74354fc19d41218a0ae6efa"
+  },
+  "pullRequest": {
+    "title": "GL2a (kit): a session that was lost can be told apart from a sign-out",
+    "description": "GL2a of `docs/plans/ui-gaps.md`, the kit part.\n\n- `createClient` takes `onUnauthorized({ sentToken })`, called on a 401 before the error is thrown.\n- `AuthSession` gains optional `hasEnded()` and `invalidate()`; the OIDC session implements them (the token expired and was not renewed, the renewal failed, or the backend refused the token; a sign-out by the person is not an ended session; the flag clears at the next sign-in).\n- `shellMessages` gets the texts of the \"Your session has ended\" page.\n\nThe template (eolent-dotnet) uses them in its next pull request: the page with the notice, `offline_access` in the scope, the refresh-token grant of the reference client, the production guidance and the browser test of the sign-out.\n\nTests: the client (callback with and without a token, a throwing callback, other statuses) and the OIDC session (expiry, no false positive for nobody, sign-out, invalidate).",
+    "sourceBranch": "gl2a-session-ended",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/api-client/src/client.ts",
+      "startLine": 264,
+      "endLine": 270,
+      "severity": "warning"
+    },
+    {
+      "file": "packages/core/src/oidc/index.ts",
+      "startLine": 104,
+      "endLine": 119,
+      "severity": "warning",
+      "mentions": [
+        "reload",
+        "already expired",
+        "expired before"
+      ]
+    }
+  ],
+  "accepted": [
+    {
+      "file": "packages/core/src/oidc/index.ts",
+      "startLine": 104,
+      "endLine": 119,
+      "severity": "warning",
+      "mentions": [
+        "sign-out",
+        "signout",
+        "sign out"
+      ]
+    }
+  ]
+}

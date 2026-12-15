@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "The first tenant whose seed fails stops the seeds of every later tenant and the start. (That @Order on the @Bean method has no effect is not true: Spring Boot reads it there.)",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 76,
+    "base": "2c8e080d95d4391f22e029e7e95a9fae71862a98",
+    "head": "0e1211ab4564426ef15168744d332cbc3134b5c9"
+  },
+  "pullRequest": {
+    "title": "Kernel: tenant seeds, run at the start in every tenant and for each new one",
+    "description": "Stacked on #75; its base moves down as the PRs below it merge.\n\n- `kernel.tenancy`: `TenantSeed` (a module's idempotent `ensure()`, run with the tenant set; a bean), `ActiveTenants` (provided by the tenants module) and `TenantSeeds` (runs them all in a tenant).\n- `EolentTenantSeedsAutoConfiguration` (kernel-data): at every start, the seeds run in every tenant: the fixed tenant of a single-tenant deployment, else every active tenant. This runner is ordered last; the tenants module's seed runner, which creates the tenants of `eolent.tenants.seed`, is ordered just before it. A migrate-only start exits before application runners, so it runs no seeds.\n- Tenants module: `TenantQueries` is `ActiveTenants` (it pages the active tenants). `TenantSeedsOfNewTenants` runs the seeds in a new tenant from `tenants.tenant.created`, so the outbox retries a failure.\n- Because seeds run at every start, a tenant that existed before a module was installed gets its seed at the next start.\n- Tests: kernel `TenantSeedsTest` (order, and fixed or active tenants). In `TenantsApiTest`, a recording seed has run in the seeded tenant at the start, and runs in a new tenant once its creation event is dispatched.",
+    "sourceBranch": "feat/s2-tenant-seeds",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "kernel/tenancy/TenantSeeds.kt",
+      "startLine": 37,
+      "endLine": 44,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

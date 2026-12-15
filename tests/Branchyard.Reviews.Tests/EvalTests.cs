@@ -168,6 +168,15 @@ public sealed class EvalTests : IDisposable
     }
 
     [Fact]
+    public void An_expectation_with_words_needs_one_of_them_in_the_title_or_the_comment()
+    {
+        var expected = new ExpectedFinding("a.cs", 3, 3, "warning") { Mentions = ["reload", "expired before"] };
+
+        Assert.False(Scoring.Matches(Finding("a.cs", 3, 3) with { Title = "Sign-out counts as an end" }, expected));
+        Assert.True(Scoring.Matches(Finding("a.cs", 3, 3) with { Comment = "After a Reload the session is gone." }, expected));
+    }
+
+    [Fact]
     public async Task D6_answers_with_exactly_the_expected_findings_meet_the_bar()
     {
         foreach (var c in Cases)

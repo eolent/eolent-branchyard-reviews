@@ -1,0 +1,26 @@
+{
+  "kind": "clean",
+  "about": "The final version of a merged change; its review found nothing. Accepted: at() never answers null, so the two assertNotNull checks always pass.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 141,
+    "base": "9cce46b56cea4dad6655625123e1e24afb0cec5f",
+    "head": "e67a891c024eb78f4b42cd387b5f5a062fbd3010"
+  },
+  "pullRequest": {
+    "title": "OpenAPI: properties a server leaves out are not required; described responses category",
+    "description": "Implements the merged plan (eolent/eolent#149), Kotlin part. A nullable constructor parameter left out when null (`@JsonInclude(NON_NULL)`) is not required, and the jobs and webhooks answers (which still write `null`) get a default so they are optional too; the settings `value` is optional and not null. Answers do not change. Claims the hub's new `describedResponses` category in the sample host's fixtures; hub-ref.txt and react-ref.txt moved to the merged hub and React commits. Checked locally: the host matches the kit's platform.v1.json (60 of 60 operations) and the category passes against the sample host.",
+    "sourceBranch": "fix/described-optional-properties",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [],
+  "accepted": [
+    {
+      "file": "settings/api/SettingsApiTest.kt",
+      "startLine": 200,
+      "endLine": 201,
+      "severity": "info"
+    }
+  ]
+}

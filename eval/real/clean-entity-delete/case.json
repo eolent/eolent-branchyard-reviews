@@ -1,0 +1,19 @@
+{
+  "kind": "clean",
+  "about": "The final version of a merged change; its review found nothing.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 127,
+    "base": "132b5df3acbf3554d885c02146ca045345c2e7ec",
+    "head": "6f607e57aaae090dda4177c6903f1b5a52938bd3"
+  },
+  "pullRequest": {
+    "title": "entity add --delete (#112, F4); a clear message for a length out of range (F2, F3)",
+    "description": "Part of #112 (not closing it: F1, F5, the unbounded text type and the ownership option stay open, the plan addendum in docs/plans/cli-entity-add.md says why). `eolent entity add X --module M --delete` (MCP `add_entity` field `delete`) writes `DELETE /api/v1/<plural>/{id}` with If-Match and the `M.<Plural>.Delete` permission, the service's `DeleteAsync`, the store's `Remove`, the manifest rows and the tests. Without the flag the output is unchanged. Checked on a generated module: builds, 27 tests and the architecture tests pass, 9 operations in the manifest; a CI step does the same.",
+    "sourceBranch": "entity-delete-112",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [],
+  "accepted": []
+}

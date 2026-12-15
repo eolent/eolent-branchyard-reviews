@@ -56,19 +56,25 @@ public sealed class RecordedReviewer : IEvalReviewer
 /// Runs a reviewer over the cases and scores what the module would store: the answer goes through the API's reading and checks (X6, the confidence cut-off), and a finding in a file the change
 /// does not touch is dropped too, as X6 requires once the change is known.
 /// </summary>
-public sealed class EvalRunner(IEvalReviewer reviewer, decimal minConfidence = 0.8m, int maxFindings = 50)
+public sealed class EvalRunner(IEvalReviewer reviewer, decimal minConfidence = 0.8m, int maxFindings = 50, int parallel = 1)
 {
     /// <summary>Scores every case.</summary>
     public async Task<IReadOnlyList<CaseScore>> RunAsync(IReadOnlyList<EvalCase> cases, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cases);
-        var scores = new List<CaseScore>();
-        foreach (var evalCase in cases)
+        using var gate = new SemaphoreSlim(Math.Max(1, parallel));
+        return await Task.WhenAll(cases.Select(async evalCase =>
         {
-            scores.Add(await RunOneAsync(evalCase, cancellationToken).ConfigureAwait(false));
-        }
-
-        return scores;
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await RunOneAsync(evalCase, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        })).ConfigureAwait(false);
     }
 
     /// <summary>Scores one case.</summary>

@@ -1,0 +1,26 @@
+{
+  "kind": "bug",
+  "about": "The merge patch rule (no required property) is applied to every content type of the endpoint, application/json too.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 50,
+    "base": "2778ad4eb685a98e210c48611b5d452ccd560cf2",
+    "head": "fdf4e6bb3bbb3ed158e3c2deeb1daf20b6f33bd6"
+  },
+  "pullRequest": {
+    "title": "OpenAPI: a JSON Merge Patch body has no required property",
+    "description": "Found by the gate of step S1 of the screens plan (`eolent-react docs/plans/parties-invoicing-screens.md`): the generated TypeScript type of every PATCH body (Parties companies, people, memberships, Invoicing invoices, ...) made all properties required, so a client could not send a partial change that the API accepts. A merge patch body (content type `application/merge-patch+json`) now has no `required` list. The minimal sample's golden description is unchanged; the erp sample's golden file (#49) is regenerated after this merges.",
+    "sourceBranch": "openapi-merge-patch-optional",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Eolent.Kernel.AspNetCore/OpenApi.cs",
+      "startLine": 226,
+      "endLine": 231,
+      "severity": "warning"
+    }
+  ],
+  "accepted": []
+}

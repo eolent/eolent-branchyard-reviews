@@ -14,6 +14,16 @@ The cases cover planted critical bugs (SQL built from input, a missing ownership
 
 **To add a case**, put the files before and after the change in two folders, run `git diff --no-index --src-prefix=a/ --dst-prefix=b/ before after`, remove the `before/`/`after/` part of the paths and the `index` lines, and save it as `change.diff`; copy `after/` to `repo/` and write `case.json`. `EvalTests` checks that every case is consistent (expected findings on lines of changed files, a kind that matches what it expects).
 
+### Cases from real pull requests
+
+`real/<id>/` holds only a `case.json`. Its `source` names a merged pull request of a public Eolent repository (`repository`, `pullRequest`) and two full commit ids: `base` (the merge base) and `head` (the commit that was reviewed, with its bugs still in). The runner fetches the two commits with `git` into `eval/.cache` (not committed), makes the diff from them and gives the reviewer the target branch's `AGENTS.md` and `CLAUDE.md`, as a real review gets them. Nothing of the fetched code runs.
+
+- `expected` holds bugs that a review found and the author fixed, each checked by hand against the code: an earlier finding that was wrong is not expected, and repeating it counts as a false alarm.
+- `accepted` holds other real problems of the same change. Nobody knows every problem of a real change, so a finding there counts neither way. After a run, read each extra finding in the code: a real problem goes to `accepted` with its reason in `about`, a wrong one stays extra. Never add one only because the model said so.
+- `mentions`, on a finding, is for two problems on the same lines: the report must use one of these words to match.
+- A `clean` case is the final version of a merged change whose review found nothing.
+- A path may be given by its end when that names one changed file. The description is the author's, without references to documents that are not public.
+
 ## Running it
 
 ```bash
@@ -32,6 +42,6 @@ dotnet run --project src/Branchyard.Reviews.Eval -- --model claude-sonnet-5-5 [-
 
 This runs the reviewer the module uses (`ClaudeReviewer`): the find pass with the read-only tools over the case's `repo/`, then one check per candidate. **It costs money**: every case is at least one model session and one more per candidate; the report ends with the tokens and the cost at list prices, and the progress lines on stderr show it per case. A review that fails (rate limit, refusal, an answer that is not JSON) counts as an unreadable answer, which fails the bar. `--save-answers` keeps the answers, so the run can be scored again (after a change to the scoring or the cases) with `--answers` and no model call.
 
-The default model is Claude Sonnet 5.5 (decision D8); to compare, run the same cases with `--model claude-opus-5-5`. Put the report of a run in the pull request that changes the prompt or the default model.
+For the real pull requests add `--cases eval/real`; `--parallel 3` reviews three cases at once (each holds up to four checks of its own, so mind the rate limit).
 
-Next: the real pull requests of the public Eolent repositories join the made-up cases.
+The default model is Claude Sonnet 5.5 (decision D8); to compare, run the same cases with `--model claude-opus-5-5`. Put the report of a run in the pull request that changes the prompt or the default model.
