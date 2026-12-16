@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The contract makes closing from code call onClose, so ConfirmDialog runs onCancel after a confirmed action.",
+  "about": "The contract makes closing from code call onClose, so ConfirmDialog runs onCancel after a confirmed action. Accepted: README says an aliased implementation needs no screen change, which is not true yet; README says every part takes className and passes element props; several don't.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 117,
@@ -22,5 +22,18 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "packages/ui/README.md",
+      "startLine": 19,
+      "endLine": 19,
+      "severity": "info"
+    },
+    {
+      "file": "packages/ui/README.md",
+      "startLine": 56,
+      "endLine": 57,
+      "severity": "info"
+    }
+  ]
 }

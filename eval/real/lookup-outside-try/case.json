@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The data source is looked up outside the try and throws when there are several, so readiness never answers ready.",
+  "about": "The data source is looked up outside the try and throws when there are several, so readiness never answers ready. Accepted: readiness check fails permanently when the app has several DataSources.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 43,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "web/platform/EolentPlatformAutoConfiguration.kt",
+      "startLine": 26,
+      "endLine": 27,
+      "severity": "warning"
+    }
+  ]
 }

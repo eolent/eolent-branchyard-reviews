@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "Three bugs: a claim overwrites an existing one, so two requests with one key both run; the access of a host principal in a tenant leaves out its tenant permissions; a cursor whose widget no longer matches the filter starts again from the first page.",
+  "about": "Three bugs: a claim overwrites an existing one, so two requests with one key both run; the access of a host principal in a tenant leaves out its tenant permissions; a cursor whose widget no longer matches the filter starts again from the first page. Accepted: lost update reported as success when a concurrent change meets If-Match: *.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 27,
@@ -34,5 +34,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "samples/conformance/Widgets.kt",
+      "startLine": 121,
+      "endLine": 123,
+      "severity": "info"
+    }
+  ]
 }

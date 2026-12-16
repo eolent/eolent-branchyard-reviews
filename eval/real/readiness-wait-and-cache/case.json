@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "Two bugs: the checks run one after another, so the wait is not bounded; and the cache time counts from the start of the run, so slow checks run again on every request. Accepted: the issuer writes no aud, which the decoder requires when an audience is set; If-None-Match is compared exactly, so a weak tag never matches.",
+  "about": "Two bugs: the checks run one after another, so the wait is not bounded; and the cache time counts from the start of the run, so slow checks run again on every request. Accepted: the issuer writes no aud, which the decoder requires when an audience is set; If-None-Match is compared exactly, so a weak tag never matches. Also accepted: health endpoints still go through tenant resolution in the request filter.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 26,
@@ -40,6 +40,18 @@
       "startLine": 37,
       "endLine": 38,
       "severity": "info"
+    },
+    {
+      "file": "web/platform/Health.kt",
+      "startLine": 57,
+      "endLine": 66,
+      "severity": "warning"
+    },
+    {
+      "file": "web/platform/Health.kt",
+      "startLine": 64,
+      "endLine": 66,
+      "severity": "warning"
     }
   ]
 }

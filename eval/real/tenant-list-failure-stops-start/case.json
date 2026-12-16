@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "Reading the tenants is not guarded, so an unreadable list stops the host although a seed failure is meant not to.",
+  "about": "Reading the tenants is not guarded, so an unreadable list stops the host although a seed failure is meant not to. Accepted: every seed is constructed in every seed's scope, so one broken seed breaks all; only the first seed failure is kept; the others are lost without a trace; A multi deployment with a fixed tenant and no tenants module is never seeded; A permanently failing seed blocks the other subscribers of tenants.tenant.created.",
   "source": {
     "repository": "eolent/eolent-dotnet",
     "pullRequest": 247,
@@ -19,8 +19,38 @@
       "file": "src/Eolent.Kernel/Tenants/TenantSeeds.cs",
       "startLine": 105,
       "endLine": 112,
-      "severity": "warning"
+      "severity": "warning",
+      "mentions": [
+        "listing",
+        "cannot be read",
+        "unreadable"
+      ]
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "src/Eolent.Kernel/Tenants/TenantSeeds.cs",
+      "startLine": 45,
+      "endLine": 65,
+      "severity": "warning"
+    },
+    {
+      "file": "src/Eolent.Kernel/Tenants/TenantSeeds.cs",
+      "startLine": 55,
+      "endLine": 68,
+      "severity": "info"
+    },
+    {
+      "file": "src/Eolent.Kernel/Tenants/TenantSeeds.cs",
+      "startLine": 98,
+      "endLine": 110,
+      "severity": "warning"
+    },
+    {
+      "file": "src/Eolent.Tenants/Eolent.Tenants.Application/TenantSeedSubscriber.cs",
+      "startLine": 29,
+      "endLine": 38,
+      "severity": "warning"
+    }
+  ]
 }

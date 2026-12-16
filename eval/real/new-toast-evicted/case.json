@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "With three refusals open, the only toast that is not a refusal is the new one, so it is removed as soon as it is added.",
+  "about": "With three refusals open, the only toast that is not a refusal is the new one, so it is removed as soon as it is added. Accepted: test claims the made-up problem case but only tests the key title; error toast cannot be closed with Escape, as the plan says.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 181,
@@ -22,5 +22,18 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "packages/shell/src/toast.test.tsx",
+      "startLine": 51,
+      "endLine": 58,
+      "severity": "info"
+    },
+    {
+      "file": "packages/shell/src/toast.tsx",
+      "startLine": 127,
+      "endLine": 141,
+      "severity": "info"
+    }
+  ]
 }

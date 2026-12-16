@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The address the code host sends becomes a link without a check of its scheme.",
+  "about": "The address the code host sends becomes a link without a check of its scheme. Accepted: project filter silently truncated and its load failure is not shown; open detail panel is not reloaded after a refresh; refresh reports success when the project was skipped or left unpolled; screen needs Sources.Projects.Read but routes only check PullRequests.Read.",
   "source": {
     "repository": "eolent/eolent-branchyard",
     "pullRequest": 13,
@@ -22,5 +22,30 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 30,
+      "endLine": 31,
+      "severity": "warning"
+    },
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 183,
+      "endLine": 195,
+      "severity": "warning"
+    },
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 187,
+      "endLine": 193,
+      "severity": "warning"
+    },
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 30,
+      "endLine": 32,
+      "severity": "warning"
+    }
+  ]
 }

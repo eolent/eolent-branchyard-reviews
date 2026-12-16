@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "Nothing happens when the token expires, so subscribers are not told and the page keeps showing the person.",
+  "about": "Nothing happens when the token expires, so subscribers are not told and the page keeps showing the person. Accepted: A login that resolves after signOut or another logIn overwrites the session.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 82,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "packages/core/src/password/index.ts",
+      "startLine": 159,
+      "endLine": 164,
+      "severity": "warning"
+    }
+  ]
 }

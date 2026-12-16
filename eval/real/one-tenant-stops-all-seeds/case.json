@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The first tenant whose seed fails stops the seeds of every later tenant and the start. (That @Order on the @Bean method has no effect is not true: Spring Boot reads it there.)",
+  "about": "The first tenant whose seed fails stops the seeds of every later tenant and the start. (That @Order on the @Bean method has no effect is not true: Spring Boot reads it there.) Accepted: start-time seed run can overlap the outbox delivery of the same tenant's event; tenants suspended at start get no seeds after reactivation until the next restart; the same bug reported at the start runner.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 76,
@@ -22,5 +22,24 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "data/EolentTenantSeedsAutoConfiguration.kt",
+      "startLine": 33,
+      "endLine": 38,
+      "severity": "warning"
+    },
+    {
+      "file": "tenants/application/TenantQueries.kt",
+      "startLine": 46,
+      "endLine": 56,
+      "severity": "warning"
+    },
+    {
+      "file": "data/EolentTenantSeedsAutoConfiguration.kt",
+      "startLine": 34,
+      "endLine": 38,
+      "severity": "warning"
+    }
+  ]
 }

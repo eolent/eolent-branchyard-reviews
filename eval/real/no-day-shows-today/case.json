@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "\"On a day\" with no day typed shows the tree of today without saying so.",
+  "about": "\"On a day\" with no day typed shows the tree of today without saying so. Accepted: failed relationship-names load is hidden and shows blank names; default-request assertion uses `query: {}` and cannot fail on a stray asOf.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 27,
@@ -22,5 +22,18 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "packages/parties/src/hierarchy.tsx",
+      "startLine": 69,
+      "endLine": 85,
+      "severity": "warning"
+    },
+    {
+      "file": "packages/parties/src/parties.test.tsx",
+      "startLine": 357,
+      "endLine": 360,
+      "severity": "info"
+    }
+  ]
 }

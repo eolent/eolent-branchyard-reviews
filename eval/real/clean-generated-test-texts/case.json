@@ -1,6 +1,6 @@
 {
   "kind": "clean",
-  "about": "The final version of a merged change; its review found nothing.",
+  "about": "The final version of a merged change; its review found nothing. Accepted: short-field row texts can collide with the search letter for a self-reference.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 107,
@@ -15,5 +15,12 @@
   },
   "truncateDiffAfterLines": null,
   "expected": [],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "cli/EntityDefinition.kt",
+      "startLine": 458,
+      "endLine": 458,
+      "severity": "info"
+    }
+  ]
 }

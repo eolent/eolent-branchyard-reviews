@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "A name declared twice in one module is not reported as a manifest problem and fails later in a catalog constructor with another exception.",
+  "about": "A name declared twice in one module is not reported as a manifest problem and fails later in a catalog constructor with another exception. Accepted: pre-release hint is shown even when the pre-release bound is not the cause; route clash check compares raw paths, so differently named path parameters pass.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 17,
@@ -22,5 +22,18 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "kernel/modules/ModuleSet.kt",
+      "startLine": 142,
+      "endLine": 148,
+      "severity": "info"
+    },
+    {
+      "file": "kernel/modules/ModuleSet.kt",
+      "startLine": 201,
+      "endLine": 201,
+      "severity": "info"
+    }
+  ]
 }

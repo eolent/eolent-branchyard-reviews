@@ -126,4 +126,29 @@ public sealed class RepositoryToolsTests : IDisposable
 
     private static Dictionary<string, JsonElement> Input(params (string Key, object Value)[] values) =>
         values.ToDictionary(static v => v.Key, static v => JsonSerializer.SerializeToElement(v.Value));
+
+    [Fact]
+    public void A_folder_that_cannot_be_read_does_not_end_the_search_for_a_quote()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var root = Directory.CreateTempSubdirectory("unreadable-").FullName;
+        var closed = Directory.CreateDirectory(Path.Combine(root, "closed")).FullName;
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, "open")).FullName, "a.txt"), "An empty export is left to the caller.");
+        try
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.None);
+
+            Assert.True(new RepositoryTools(root).HasQuote("an empty export is left to the caller"));
+            Assert.False(new RepositoryTools(root).HasQuote("this sentence is in no file of it"));
+        }
+        finally
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

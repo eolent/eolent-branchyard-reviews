@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The documentation says the database refuses an amount with more than four decimals; numeric(19,4) rounds it silently.",
+  "about": "The documentation says the database refuses an amount with more than four decimals; numeric(19,4) rounds it silently. Accepted: currency with custom decimals loses them when stored and read back; ownsMoney casts the property expression without checking it is a member access; writing default(Money) emits a null currency that Read then rejects.",
   "source": {
     "repository": "eolent/eolent-dotnet",
     "pullRequest": 29,
@@ -22,5 +22,24 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "src/Eolent.Kernel.Data/MoneyMapping.cs",
+      "startLine": 17,
+      "endLine": 17,
+      "severity": "warning"
+    },
+    {
+      "file": "src/Eolent.Kernel.Data/MoneyMapping.cs",
+      "startLine": 27,
+      "endLine": 27,
+      "severity": "info"
+    },
+    {
+      "file": "src/Eolent.Kernel/Monetary/MoneyJson.cs",
+      "startLine": 65,
+      "endLine": 70,
+      "severity": "info"
+    }
+  ]
 }

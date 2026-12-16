@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "With shell: true on Windows the arguments are not quoted, so a path with a space splits and special characters reach the shell.",
+  "about": "With shell: true on Windows the arguments are not quoted, so a path with a space splits and special characters reach the shell. Accepted: old version from the record or the pins is used without checkVersion; package.json with hand-moved pins is reported as edited; exact string comparison treats CRLF checkouts as edited files; edited files the template did not change are reported as left, with an empty diff.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 190,
@@ -22,5 +22,30 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "packages/web/src/cli.ts",
+      "startLine": 371,
+      "endLine": 374,
+      "severity": "info"
+    },
+    {
+      "file": "packages/web/src/upgrade.ts",
+      "startLine": 154,
+      "endLine": 179,
+      "severity": "info"
+    },
+    {
+      "file": "packages/web/src/upgrade.ts",
+      "startLine": 172,
+      "endLine": 177,
+      "severity": "warning"
+    },
+    {
+      "file": "packages/web/src/upgrade.ts",
+      "startLine": 178,
+      "endLine": 188,
+      "severity": "warning"
+    }
+  ]
 }

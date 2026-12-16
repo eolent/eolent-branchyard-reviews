@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "Writing the answer is outside the try, so a client that drops the connection stops the background service and with it the host.",
+  "about": "Writing the answer is outside the try, so a client that drops the connection stops the background service and with it the host. Accepted: external grants run failure does not print its sample or permission-service logs.",
   "source": {
     "repository": "eolent/eolent-dotnet",
     "pullRequest": 222,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": ".github/workflows/ci.yml",
+      "startLine": 512,
+      "endLine": 530,
+      "severity": "info"
+    }
+  ]
 }

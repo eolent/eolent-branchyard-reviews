@@ -1,6 +1,6 @@
 {
   "kind": "clean",
-  "about": "The final version of a merged change; its review found nothing. Accepted: at() never answers null, so the two assertNotNull checks always pass.",
+  "about": "The final version of a merged change; its review found nothing. Accepted: at() never answers null, so the two assertNotNull checks always pass. Also accepted: class-level NON_NULL now drops required from group-mapping schemas.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 141,
@@ -20,6 +20,12 @@
       "file": "settings/api/SettingsApiTest.kt",
       "startLine": 200,
       "endLine": 201,
+      "severity": "info"
+    },
+    {
+      "file": "web/openapi/KotlinRequiredProperties.kt",
+      "startLine": 61,
+      "endLine": 62,
       "severity": "info"
     }
   ]

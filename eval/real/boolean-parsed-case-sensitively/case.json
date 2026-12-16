@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The parameter is declared as a boolean but only the exact text \"true\" counts; \"True\" is read as false without an error, unlike includeTotal.",
+  "about": "The parameter is declared as a boolean but only the exact text \"true\" counts; \"True\" is read as false without an error, unlike includeTotal. Accepted: reserved name \"q\" cannot be declared on non-EolentList operations like products.",
   "source": {
     "repository": "eolent/eolent-dotnet",
     "pullRequest": 52,
@@ -22,5 +22,12 @@
       "severity": "info"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "src/Eolent.Kernel.AspNetCore/Preconditions.cs",
+      "startLine": 63,
+      "endLine": 91,
+      "severity": "info"
+    }
+  ]
 }

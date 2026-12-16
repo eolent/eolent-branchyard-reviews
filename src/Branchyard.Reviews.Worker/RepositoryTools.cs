@@ -261,7 +261,7 @@ public sealed class RepositoryTools
         while (pending.Count > 0)
         {
             var current = pending.Pop();
-            foreach (var file in Directory.EnumerateFiles(current).Order(StringComparer.Ordinal))
+            foreach (var file in Entries(current, Directory.GetFiles).Order(StringComparer.Ordinal))
             {
                 if (new FileInfo(file).LinkTarget is null)
                 {
@@ -269,7 +269,7 @@ public sealed class RepositoryTools
                 }
             }
 
-            foreach (var sub in Directory.EnumerateDirectories(current).OrderDescending(StringComparer.Ordinal))
+            foreach (var sub in Entries(current, Directory.GetDirectories).OrderDescending(StringComparer.Ordinal))
             {
                 var info = new DirectoryInfo(sub);
                 if (info.LinkTarget is null && info.Name != ".git")
@@ -277,6 +277,19 @@ public sealed class RepositoryTools
                     pending.Push(sub);
                 }
             }
+        }
+    }
+
+    // A folder that cannot be read, or that disappears during the walk, has no entries: it must not end the review.
+    private static string[] Entries(string folder, Func<string, string[]> read)
+    {
+        try
+        {
+            return read(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
         }
     }
 

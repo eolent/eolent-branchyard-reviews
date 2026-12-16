@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The check says the principals exist in the tenants the test names, but never compares their tenant.",
+  "about": "The check says the principals exist in the tenants the test names, but never compares their tenant. Accepted: hint says to run entity add again, but a repeat fails on the existing files.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 75,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "cli/ModuleAdd.kt",
+      "startLine": 614,
+      "endLine": 618,
+      "severity": "warning"
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "Two bugs: the rejection of an async callback escapes the try; and a stored session that expired before a reload does not count as ended. Accepted: signing out removes the stored user before the redirect, which counts as an ended session too.",
+  "about": "Two bugs: the rejection of an async callback escapes the try; and a stored session that expired before a reload does not count as ended. Accepted: signing out removes the stored user before the redirect, which counts as an ended session too. Also accepted: A late 401 for an old token can invalidate a newer valid session.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 66,
@@ -44,6 +44,12 @@
         "signout",
         "sign out"
       ]
+    },
+    {
+      "file": "packages/core/src/oidc/index.ts",
+      "startLine": 139,
+      "endLine": 149,
+      "severity": "warning"
     }
   ]
 }

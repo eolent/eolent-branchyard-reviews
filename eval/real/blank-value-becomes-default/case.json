@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "A blank text for a field of fixed values is read as null, so a create takes the default instead of refusing it.",
+  "about": "A blank text for a field of fixed values is read as null, so a create takes the default instead of refusing it. Accepted: labels go only to en and cs, whatever default culture the manifest has; an unreadable existing i18n catalog is not reported as a problem.",
   "source": {
     "repository": "eolent/eolent-kotlin",
     "pullRequest": 73,
@@ -22,5 +22,18 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "cli/ModuleAdd.kt",
+      "startLine": 565,
+      "endLine": 569,
+      "severity": "info"
+    },
+    {
+      "file": "cli/ModuleAdd.kt",
+      "startLine": 575,
+      "endLine": 577,
+      "severity": "info"
+    }
+  ]
 }

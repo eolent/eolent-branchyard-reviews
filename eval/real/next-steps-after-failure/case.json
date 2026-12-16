@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The next steps name the web project also when creating it failed.",
+  "about": "The next steps name the web project also when creating it failed. Accepted: `new --web` for an existing application silently creates no web project; post-logout redirect is not one the reference provider registers.",
   "source": {
     "repository": "eolent/eolent-dotnet",
     "pullRequest": 78,
@@ -22,5 +22,18 @@
       "severity": "info"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "src/Eolent.Cli/CliApp.cs",
+      "startLine": 177,
+      "endLine": 182,
+      "severity": "warning"
+    },
+    {
+      "file": "templates/eolent-web/content/src/App.tsx",
+      "startLine": 31,
+      "endLine": 31,
+      "severity": "warning"
+    }
+  ]
 }
