@@ -35,7 +35,7 @@ public sealed record BuiltPrompt(string System, string User, IReadOnlyList<strin
 public static class ReviewPrompt
 {
     /// <summary>The version of the prompt texts, recorded on each run (plan decision D5). Raise it with every change of a prompt file.</summary>
-    public const string Version = "reviews-prompt/3";
+    public const string Version = "reviews-prompt/4";
 
     /// <summary>The longest a repository rules file (<c>AGENTS.md</c>, <c>CLAUDE.md</c>) may be in the prompt, in characters; a longer one is cut and the run notes it.</summary>
     public const int MaxRulesLength = 16_000;

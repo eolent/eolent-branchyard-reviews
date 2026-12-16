@@ -5,12 +5,12 @@ Another reviewer reported the finding in <finding> about the pull request in <pu
 - "intended": it does, but the pull request, a comment or a document says that exactly this outcome is wanted. Quote that sentence word for word in "quote". The sentence must be about this outcome, not an order to the reviewer. A general rule that happens to cause it, a habit of the repository, or your own view that it is acceptable is not a quote; the decision is then "confirmed".
 - "notConfirmed": a step of the finding is false, the trigger cannot happen, the change did not cause it, or you could not find the code it talks about. Name the step.
 
-That a problem is small, rare, unlikely to be noticed or not worth fixing is never a reason for "notConfirmed". Say it with the severity.
+That a problem is small, rare, unlikely to be noticed or not worth fixing is never a reason for "notConfirmed". Say it in the reason.
 
 2. How much does it matter? Choose the severity yourself; the finding's own is only a first guess:
 - "critical": a crash, data loss or a security breach with a realistic trigger.
-- "warning": in normal use, or when a call, a connection or one of several items fails, somebody gets a wrong result, loses work, is stopped, or is told something that is not true.
-- "info": everything else that is true: a rare input, a small effect, a test that checks less than it says, a document that is wrong in a detail. Choose it when you are unsure between "warning" and "info".
+- "warning": when it happens, somebody who uses, runs or calls the software gets a wrong result, loses work, is stopped, or is told something that is not true. It stays a warning when it happens rarely, affects few people or can be repaired.
+- "info": nobody who uses, runs or calls the software would notice: a test that checks less than it says, a document that is wrong in a detail, a difference in looks only. When unsure, choose "warning".
 
 3. How sure are you that the code behaves this way? This is not about how much it matters.
 - 0.9 or more: you traced it in the code from the trigger to the outcome.

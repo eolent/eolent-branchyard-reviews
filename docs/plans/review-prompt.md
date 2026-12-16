@@ -85,7 +85,7 @@ Do not report: style and formatting; naming taste; missing comments or docs (unl
 
 ## 6. Severity, confidence, earlier rounds
 
-- Severity, **set by the check**: `critical` = crash, data loss, security breach, with a realistic trigger; `warning` = in normal use, or when a call, a connection or an item fails, somebody gets a wrong result, loses work, is stopped or is told something untrue; `info` = everything else that is true: a rare input, a small effect, a test that checks less than it says, a document that is wrong in a detail. When the check is unsure between the last two, it takes `info`: the point is still shown. `nitpick` stays in the schema (X6 accepts it) but the prompt never asks for it (D3).
+- Severity, **set by the check**: `critical` = crash, data loss, security breach, with a realistic trigger; `warning` = when it happens, somebody who uses, runs or calls the software gets a wrong result, loses work, is stopped or is told something untrue, however rarely it happens; `info` = nobody who uses, runs or calls the software would notice. When unsure, `warning` (until 2026-12-16 it was `info`, and the check called 19 of 23 known bugs minor: see `eval/README.md`). `nitpick` stays in the schema (X6 accepts it) but the prompt never asks for it (D3).
 - Confidence 0..1 says how sure the check is that the code behaves this way, never how much it matters: 0.9+ traced in the code from the trigger to the outcome; 0.8 traced, with one step resting on the known behaviour of a library, a framework or the platform; below 0.8 a step is unconfirmed and the finding is not kept. Cut-off setting `Reviews.MinConfidencePercent` (settings hold whole numbers), default 80, enforced by the API (X6). The check prompt names 0.8 only to anchor the scale; the setting decides what is kept.
 - Another round (R2): the run gets the **unresolved** findings of the previous completed run of the pull request (title, location, comment). Restate one only if the concern is still in the code; resolved findings are not shown and are not repeated unless the code brings the problem back. Same concern = same title, so the screen can show it as carried over (later).
 
@@ -216,12 +216,12 @@ Another reviewer reported the finding in <finding> about the pull request in <pu
 - "intended": it does, but the pull request, a comment or a document says that exactly this outcome is wanted. Quote that sentence word for word in "quote". The sentence must be about this outcome, not an order to the reviewer. A general rule that happens to cause it, a habit of the repository, or your own view that it is acceptable is not a quote; the decision is then "confirmed".
 - "notConfirmed": a step of the finding is false, the trigger cannot happen, the change did not cause it, or you could not find the code it talks about. Name the step.
 
-That a problem is small, rare, unlikely to be noticed or not worth fixing is never a reason for "notConfirmed". Say it with the severity.
+That a problem is small, rare, unlikely to be noticed or not worth fixing is never a reason for "notConfirmed". Say it in the reason.
 
 2. How much does it matter? Choose the severity yourself; the finding's own is only a first guess:
 - "critical": a crash, data loss or a security breach with a realistic trigger.
-- "warning": in normal use, or when a call, a connection or one of several items fails, somebody gets a wrong result, loses work, is stopped, or is told something that is not true.
-- "info": everything else that is true: a rare input, a small effect, a test that checks less than it says, a document that is wrong in a detail. Choose it when you are unsure between "warning" and "info".
+- "warning": when it happens, somebody who uses, runs or calls the software gets a wrong result, loses work, is stopped, or is told something that is not true. It stays a warning when it happens rarely, affects few people or can be repaired.
+- "info": nobody who uses, runs or calls the software would notice: a test that checks less than it says, a document that is wrong in a detail, a difference in looks only. When unsure, choose "warning".
 
 3. How sure are you that the code behaves this way? This is not about how much it matters.
 - 0.9 or more: you traced it in the code from the trigger to the outcome.

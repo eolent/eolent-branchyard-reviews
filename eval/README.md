@@ -60,19 +60,24 @@ Claude Sonnet 5.5, effort `high`, every remark checked by hand in the code. The 
 | `reviews-prompt/2` | first 17 | 11 of 15 | 22 (1) | 7.16 USD |
 | `reviews-prompt/2` | second 16 | 7 of 15, 5 more rejected by the check | 28 (1) | 9.49 USD |
 
-Only `reviews-prompt/3` runs from the code here; the other rows are results of prompts it replaced.
+Only `reviews-prompt/4` runs from the code here; the other rows are results of prompts it replaced.
 
-**The check of `reviews-prompt/3` on the candidates saved from the two `/2` runs** (`--recheck`, 2026-12-16; the find pass did not run again):
+**The new check on the candidates saved from the two `/2` runs** (`--recheck`, 2026-12-16; the find pass did not run again). `/4` differs from `/3` only in the severity rule: a problem stays a `warning` when it is rare or affects few people, and so does one the check is unsure about.
 
-| Cases | Known bugs reported | as findings | Findings right | Minor points right | Minor points per pull request | Cost of the checks |
-|---|---|---|---|---|---|---|
-| first 17 | 11 of 15 | **2 of 15** | 6 of 7 | 29 of 35 | 2.1 | 1.61 USD |
-| second 16 | 12 of 15 | **2 of 15** | 5 of 5 | 32 of 43 | 2.7 | 2.35 USD |
-| D6 | 60 % | 40 % | 80 % | 80 % | 3 | |
+| Check | Cases | Known bugs reported | as findings | Findings right | Minor points right | Minor points per pull request | Cost of the checks |
+|---|---|---|---|---|---|---|---|
+| `/3` | first 17 | 11 of 15 | 2 of 15 | 6 of 7 | 29 of 35 | 2.1 | 1.61 USD |
+| `/3` | second 16 | 12 of 15 | 2 of 15 | 5 of 5 | 32 of 43 | 2.7 | 2.35 USD |
+| `/4` | first 17 | 10 of 15 | 4 of 15 | 17 of 19 | 15 of 19 | 1.1 | 1.79 USD |
+| `/4` | second 16 | 12 of 15 | **8 of 15** | 26 of 26 | **11 of 20** | 1.3 | 2.47 USD |
+| **`/4`** | **both** | **22 of 30** | **12 of 30** | **43 of 45** | **26 of 39** | **1.2** | 4.26 USD |
+| D6 | | 60 % | 40 % | 80 % | 80 % | 3 | |
 
-It does not meet D6. The check no longer throws real bugs away: it confirmed 23 of the 24 known bugs among its candidates. But it called 19 of those 23 `info`, mostly with "the effect is small". Here a minor point counts as right only when a maintainer would call it a defect; of the 17 that are not, 16 are true but not worth a remark, and one is wrong. The tables above used a milder rule.
+`/4` meets every number of D6 except the minor points. There a point counts as right only when a maintainer would call it a defect: of the 13 that are not, 12 are true but not worth a remark, and one is wrong. The good ones moved up to the findings, so the trivial ones weigh more. 10 of the 39 minor points are known bugs.
 
-The runner counts one known bug less in the first set: "one tenant's failing seed" is reported at the start runner, in another file than expected, and counts as accepted.
+Both sets were used to choose this rule, and 12 of 30 is exactly the bar: only new pull requests can decide. On the made-up cases all 12 bugs are found, but every other remark is now a `warning` as well, so 11 of 22 findings match an expected one.
+
+The runner matches by line, so its numbers differ by one here and there: "one tenant's failing seed" is reported in another file than expected and counts as accepted; on the first 17 a remark about threads that are never stopped takes the place of the bug beside it. One known bug was confirmed with a confidence of 0.78 and fell to the cut-off.
 
 Claude Opus 5.5 with `reviews-prompt/1` found 0 of 15 in the first set (4.56 USD). The second set has been used since to change the check, so it is a tuned set too: the next decision needs new pull requests. What these runs taught is in section 11 of [the plan](../docs/plans/review-prompt.md).
 
