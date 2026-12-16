@@ -128,7 +128,7 @@ public sealed class RepositoryToolsTests : IDisposable
         values.ToDictionary(static v => v.Key, static v => JsonSerializer.SerializeToElement(v.Value));
 
     [Fact]
-    public void A_folder_that_cannot_be_read_does_not_end_the_search_for_a_quote()
+    public void A_folder_that_cannot_be_read_does_not_end_the_search_for_a_quote_and_is_not_shown_as_empty()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -144,6 +144,8 @@ public sealed class RepositoryToolsTests : IDisposable
 
             Assert.True(new RepositoryTools(root).HasQuote("an empty export is left to the caller"));
             Assert.False(new RepositoryTools(root).HasQuote("this sentence is in no file of it"));
+            Assert.Equal("open/a.txt\n(1 folder could not be read: closed)", new RepositoryTools(root).ListFiles());
+            Assert.Equal("No matches.\n(1 folder could not be read: closed)", new RepositoryTools(root).Grep("nothing"));
         }
         finally
         {

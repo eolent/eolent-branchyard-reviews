@@ -196,14 +196,20 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
     private static CandidateOutcome Outcome(PromptPullRequest pullRequest, CandidateFinding candidate, JsonElement verdict, RepositoryTools tools)
     {
         var decision = Text(verdict, "decision");
+        if (decision is not ("confirmed" or "intended" or "notConfirmed"))
+        {
+            // Not a drop: the check did not decide anything, so the answer is as unusable as one that is not JSON.
+            throw new ReviewerFailedException("invalidAnswer", "A check did not answer with a known decision.");
+        }
+
         var severity = Text(verdict, "severity")?.ToLowerInvariant() is { } s && s is "critical" or "warning" or "info" ? s : candidate.Severity;
         var outcome = new CandidateOutcome(candidate, "kept", Text(verdict, "reason"), Number(verdict, "confidence")) { Decision = decision, Severity = severity };
-        if (string.Equals(decision, "confirmed", StringComparison.OrdinalIgnoreCase))
+        if (decision == "confirmed")
         {
             return outcome;
         }
 
-        if (!string.Equals(decision, "intended", StringComparison.OrdinalIgnoreCase))
+        if (decision == "notConfirmed")
         {
             return outcome with { Outcome = "dropped" };
         }

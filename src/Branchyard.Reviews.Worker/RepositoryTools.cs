@@ -145,7 +145,8 @@ public sealed class RepositoryTools
 
         var matches = new List<string>();
         var more = false;
-        foreach (var file in Files(path))
+        var unread = new List<string>();
+        foreach (var file in Files(path, unread))
         {
             var info = new FileInfo(Path.Combine(_root, file));
             if (info.Length > MaxFileBytes || IsBinary(info.FullName))
@@ -188,22 +189,23 @@ public sealed class RepositoryTools
 
         if (matches.Count == 0)
         {
-            return "No matches.";
+            return "No matches." + Unread(unread);
         }
 
-        return string.Join('\n', matches) + (more ? $"\n(more than {MaxMatches} matches; narrow the pattern or the path)" : string.Empty);
+        return string.Join('\n', matches) + (more ? $"\n(more than {MaxMatches} matches; narrow the pattern or the path)" : string.Empty) + Unread(unread);
     }
 
     /// <summary><c>list_files</c>.</summary>
     public string ListFiles(string? path = null)
     {
-        var files = Files(path).Order(StringComparer.Ordinal).Take(MaxEntries + 1).ToList();
+        var unread = new List<string>();
+        var files = Files(path, unread).Order(StringComparer.Ordinal).Take(MaxEntries + 1).ToList();
         if (files.Count == 0)
         {
-            return "No files.";
+            return "No files." + Unread(unread);
         }
 
-        return string.Join('\n', files.Take(MaxEntries)) + (files.Count > MaxEntries ? $"\n(more than {MaxEntries} files; list a folder)" : string.Empty);
+        return string.Join('\n', files.Take(MaxEntries)) + (files.Count > MaxEntries ? $"\n(more than {MaxEntries} files; list a folder)" : string.Empty) + Unread(unread);
     }
 
     /// <summary>
@@ -218,7 +220,7 @@ public sealed class RepositoryTools
             return false;
         }
 
-        foreach (var file in Walk(_root))
+        foreach (var file in Walk(_root, []))
         {
             try
             {
@@ -243,25 +245,25 @@ public sealed class RepositoryTools
 
     private static string LettersAndDigits(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
-    private IEnumerable<string> Files(string? path)
+    private IEnumerable<string> Files(string? path, List<string> unread)
     {
         if (string.IsNullOrWhiteSpace(path) || path.Trim() is "." or "/")
         {
-            return Walk(_root);
+            return Walk(_root, unread);
         }
 
         var full = Resolve(path, mustBeFile: false);
-        return File.Exists(full) ? [Relative(full)] : Walk(full);
+        return File.Exists(full) ? [Relative(full)] : Walk(full, unread);
     }
 
-    private IEnumerable<string> Walk(string folder)
+    private IEnumerable<string> Walk(string folder, List<string> unread)
     {
         var pending = new Stack<string>();
         pending.Push(folder);
         while (pending.Count > 0)
         {
             var current = pending.Pop();
-            foreach (var file in Entries(current, Directory.GetFiles).Order(StringComparer.Ordinal))
+            foreach (var file in Entries(current, Directory.GetFiles, unread).Order(StringComparer.Ordinal))
             {
                 if (new FileInfo(file).LinkTarget is null)
                 {
@@ -269,7 +271,7 @@ public sealed class RepositoryTools
                 }
             }
 
-            foreach (var sub in Entries(current, Directory.GetDirectories).OrderDescending(StringComparer.Ordinal))
+            foreach (var sub in Entries(current, Directory.GetDirectories, unread).OrderDescending(StringComparer.Ordinal))
             {
                 var info = new DirectoryInfo(sub);
                 if (info.LinkTarget is null && info.Name != ".git")
@@ -280,8 +282,8 @@ public sealed class RepositoryTools
         }
     }
 
-    // A folder that cannot be read, or that disappears during the walk, has no entries: it must not end the review.
-    private static string[] Entries(string folder, Func<string, string[]> read)
+    // A folder that cannot be read, or that disappears during the walk, must not end the review; it is named in `unread`, so that a tool's answer does not pass it off as empty.
+    private string[] Entries(string folder, Func<string, string[]> read, List<string> unread)
     {
         try
         {
@@ -289,9 +291,18 @@ public sealed class RepositoryTools
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            var name = folder == _root ? "." : Relative(folder);
+            if (!unread.Contains(name))
+            {
+                unread.Add(name);
+            }
+
             return [];
         }
     }
+
+    private static string Unread(List<string> folders) => folders.Count == 0 ? string.Empty
+        : $"\n({folders.Count} {(folders.Count == 1 ? "folder" : "folders")} could not be read: {string.Join(", ", folders.Take(5))}{(folders.Count > 5 ? ", ..." : string.Empty)})";
 
     private string Resolve(string path, bool mustBeFile)
     {

@@ -133,6 +133,19 @@ public sealed class ClaudeReviewerTests : IDisposable
         Assert.Equal(answered is null ? [] : [answered], review.Reply.Answer.GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("severity").GetString()!));
     }
 
+    [Theory]
+    [InlineData("""{"reason": "no decision at all", "confidence": 0.9}""")]
+    [InlineData("""{"decision": "drop", "confidence": 0.9}""")]
+    public async Task A_check_without_a_known_decision_fails_the_review_and_drops_nothing_silently(string verdict)
+    {
+        var api = new FakeMessagesApi(_ => Answer(verdict));
+
+        var failure = await Assert.ThrowsAsync<ReviewerFailedException>(() => Reviewer(api).RecheckAsync(PullRequest, "s",
+            [new CandidateFinding("Export.cs", 3, 3, "warning", 0.9m, null, null, "t", "c", null)], new RepositoryTools(_root), CancellationToken.None));
+
+        Assert.Contains("known decision", failure.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task A_recheck_runs_only_the_checks_on_the_given_candidates()
     {
