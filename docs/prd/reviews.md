@@ -156,6 +156,8 @@ Jobs (Eolent's jobs module): `Reviews.Dispatch` every minute (W3), `Reviews.Reap
 
 ## 8. Out of scope for this module
 
+Which of these are planned as a commercial add-on is listed in the [README](../../README.md#what-is-open-and-what-is-planned-as-commercial).
+
 - Writing anything to a code host (comments, statuses, checks, reactions), reading mentions on the code host, and any limit on the number of automatic reviews: other add-ons, through section 4.8.
 - Running the reviewed code, its tests or its build.
 - Learning from earlier reviews (memory per repository), standards repositories, checks of database contracts, security reviews, and searches across repositories.
