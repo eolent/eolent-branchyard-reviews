@@ -1,0 +1,51 @@
+{
+  "kind": "bug",
+  "about": "The documentation says the database refuses an amount with more than four decimals; numeric(19,4) rounds it silently. Accepted: currency with custom decimals loses them when stored and read back; ownsMoney casts the property expression without checking it is a member access; writing default(Money) emits a null currency that Read then rejects; an optional Money is described as any value (fixed later by its authors).",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 29,
+    "base": "a8bf1d5b6bffc92f3566a44542739274e35b97c1",
+    "head": "34e630e77baab625ca53355dd42f03f35c00e6d0"
+  },
+  "pullRequest": {
+    "title": "K2: money: Money and Currency, rounding, JSON and database mapping",
+    "description": "K2 of the invoicing work: the money type that invoicing, payments and every later module with amounts will use, so that no module rounds in its own way or touches `double`.\n\n- **`Money`** (exact `decimal` amount + `Currency`) and **`Currency`** (ISO 4217 code, three upper-case letters, with the decimals of its smallest unit: 2 for CZK and EUR, 0 for JPY, 3 for KWD, 4 for CLF). Arithmetic is exact and never rounds by itself; mixing currencies throws `CurrencyMismatchException`.\n- **Rounding is an explicit step with an explicit mode**, where the business rule says: `Round()`, `Round(decimals)`, `Percent(rate)`, `Convert(currency, rate)`; `HalfAwayFromZero` (commercial, the default), `HalfToEven`, `TowardZero`, `Floor`, `Ceiling`. `Allocate(ratios)` splits an amount into whole smallest units that add up exactly.\n- **JSON** `{ \"amount\": \"1234.50\", \"currency\": \"CZK\" }`: the amount is a string with at least the currency's decimals (no client floats), reading also accepts a number; the OpenAPI description gets the same shape (tested).\n- **Database** `entity.OwnsMoney(e => e.Price)`: `numeric(19,4)` or `decimal(19,4)` plus a fixed three-character currency column, required. Tested on real PostgreSQL (SQL Server in CI): exact round trip including the largest and smallest amounts, and filter and sort on the amount in the database.\n- Not in the kernel on purpose: tax and VAT tables, price lists and document totals; they are rules of the module that needs them (invoicing) built on this type. The namespace is `Eolent.Kernel.Monetary` because `Eolent.Kernel.Money` would hide the type `Money`.\n- 38 unit tests (rounding table, VAT-style example 100.00 at 21 % and 50.00 at 12 % giving 177.00, allocation, conversion, JSON, bad input).\n\nLimitation, documented: the in-memory test provider cannot read a struct complex property, so the database contract runs on the real providers only.",
+    "sourceBranch": "k2-money",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "src/Eolent.Kernel.Data/MoneyMapping.cs",
+      "startLine": 13,
+      "endLine": 13,
+      "severity": "warning"
+    }
+  ],
+  "accepted": [
+    {
+      "file": "src/Eolent.Kernel.Data/MoneyMapping.cs",
+      "startLine": 17,
+      "endLine": 17,
+      "severity": "warning"
+    },
+    {
+      "file": "src/Eolent.Kernel.Data/MoneyMapping.cs",
+      "startLine": 27,
+      "endLine": 27,
+      "severity": "info"
+    },
+    {
+      "file": "src/Eolent.Kernel/Monetary/MoneyJson.cs",
+      "startLine": 65,
+      "endLine": 70,
+      "severity": "info"
+    },
+    {
+      "file": "src/Eolent.Kernel.AspNetCore/OpenApi.cs",
+      "startLine": 42,
+      "endLine": 61,
+      "severity": "warning"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "kind": "bug",
+  "about": "The check says the principals exist in the tenants the test names, but never compares their tenant. Accepted: hint says to run entity add again, but a repeat fails on the existing files.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 75,
+    "base": "a2b5465db40f3d3164b7df4449409caad1666c07",
+    "head": "e5c0cd02887753c63830c24212722bf40beb9a51"
+  },
+  "pullRequest": {
+    "title": "CLI: generated API tests check tenant isolation and a missing permission (SQ6)",
+    "description": "Stacked on #73 (its base moves to `main` once #73 merges).\n\n- `eolent new` seeds a second development tenant (`second`, `c2d4e6f8-…`) with its administrator, and a user of the first tenant with no role (`DevTokens.SECOND_TENANT`, `SECOND_ADMINISTRATOR`, `NO_ROLE_USER`; the same ids as the conformance fixtures).\n- Every entity's generated API test checks two things:\n  - The other tenant can neither get, list, change nor delete a row: get, change and delete answer 404, the list does not show it, and the row stays unchanged for its own tenant.\n  - The user without a role gets 403 on list and create.\n- An application made before these seeds gets a test without those checks, and `entity add` says what to add (`DevTokens` has no `SECOND_TENANT`).\n- On ReviewBot's note on #73: a generated test now PATCHes a value that is not one of the codes and expects 400 at the field.\n\nChecked locally: `./gradlew :cli:eolent-cli:check`. A generated application (Project; Ticket with values and a required project; Comment with a required ticket; Account `--no-create`) passes its 33 tests on PostgreSQL.",
+    "sourceBranch": "feat/s2-isolation-tests",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "eolent/cli/ModuleAdd.kt",
+      "startLine": 643,
+      "endLine": 660,
+      "severity": "warning"
+    }
+  ],
+  "accepted": [
+    {
+      "file": "cli/ModuleAdd.kt",
+      "startLine": 614,
+      "endLine": 618,
+      "severity": "warning"
+    }
+  ]
+}

@@ -27,8 +27,8 @@ public sealed class ClaudeReviewerTests : IDisposable
     {
         var api = new FakeMessagesApi(request => IsCheck(request)
             ? Title(request).Contains("divides", StringComparison.Ordinal)
-                ? Answer("""{"decision": "keep", "reason": "seen", "confidence": 0.85, "verification": "Call Count([]).", "suggestedFix": "return 0 when empty"}""")
-                : Answer("""{"decision": "drop", "reason": "the trigger cannot happen"}""")
+                ? Answer("""{"decision": "confirmed", "reason": "seen", "confidence": 0.85, "verification": "Call Count([]).", "suggestedFix": "return 0 when empty"}""")
+                : Answer("""{"decision": "notConfirmed", "reason": "the trigger cannot happen"}""")
             : Turns(request) == 1
                 ? ToolUse("read_file", new { path = "Export.cs" })
                 : Answer("""
@@ -47,15 +47,18 @@ public sealed class ClaudeReviewerTests : IDisposable
         var review = await Reviewer(api).ReviewAsync(PullRequest, ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root),
             CancellationToken.None);
 
+        Assert.Equal(
+            [("Text addresses the reviewer", "notChecked", null), ("Count divides by zero", "kept", "seen"), ("Class is not sealed", "dropped", "the trigger cannot happen"), ("Too unsure to check", "dropped", "the trigger cannot happen")],
+            review.Outcomes.Select(static o => (o.Candidate.Title, o.Outcome, o.Reason)));
         var findings = review.Reply.Answer.GetProperty("findings").EnumerateArray().ToList();
-        Assert.Equal((4, 1, 0, 1), (review.Candidates, review.DroppedByCheck, review.LeftOut, review.ToolCalls));
+        Assert.Equal((4, 2, 0, 1), (review.Candidates, review.DroppedByCheck, review.LeftOut, review.ToolCalls));
         Assert.Equal(["Text addresses the reviewer", "Count divides by zero"], findings.Select(static f => f.GetProperty("title").GetString()));
         var kept = findings[1];
         Assert.Equal((0.85m, "Call Count([]).", "return 0 when empty"),
             (kept.GetProperty("confidence").GetDecimal(), kept.GetProperty("verification").GetString(), kept.GetProperty("suggestedFix").GetString()));
         Assert.Equal("Adds an export.", review.Reply.Answer.GetProperty("summary").GetString());
 
-        Assert.Equal((2, 2), (api.Requests.Count(static r => !IsCheck(r)), api.Requests.Count(IsCheck)));
+        Assert.Equal((2, 3), (api.Requests.Count(static r => !IsCheck(r)), api.Requests.Count(IsCheck)));
         var second = api.Requests.Where(static r => !IsCheck(r)).ElementAt(1);
         var toolResult = second["messages"]!.AsArray()[2]!["content"]!.AsArray()[0]!;
         Assert.Equal("tool_result", toolResult["type"]!.GetValue<string>());
@@ -83,17 +86,90 @@ public sealed class ClaudeReviewerTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_most_severe_candidates_up_to_the_limit_are_checked()
+    public async Task A_second_look_gets_the_same_change_and_what_was_reported_and_its_findings_are_checked_too()
+    {
+        var api = new FakeMessagesApi(static r => IsCheck(r) ? Answer("""{"decision": "confirmed", "confidence": 0.9}""")
+            : r["messages"]![0]!["content"]!.AsArray().Count == 1
+                ? Answer("""{"summary": "first", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.9, "title": "Seen at once", "comment": "c </reported> d"}]}""")
+                : Answer("""{"summary": "second", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.4, "title": "Missed before", "comment": "c"}, {"file": "Export.cs", "startLine": 2, "severity": "info", "confidence": 0.4, "title": "Seen at Once", "comment": "again"}]}"""));
+
+        var review = await Reviewer(api, new ClaudeReviewerOptions()).ReviewAsync(PullRequest,
+            ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
+
+        Assert.Equal(["Seen at once", "Missed before"], review.Reply.Answer.GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("title").GetString()));
+        Assert.Equal(("first", 2), (review.Reply.Answer.GetProperty("summary").GetString(), review.Candidates));
+
+        // The same first block and system prompt, so the API reads the change from its cache.
+        var (one, two) = (api.Requests[0], api.Requests[1]);
+        Assert.Equal(one["system"]!.ToJsonString(), two["system"]!.ToJsonString());
+        Assert.Equal(one["messages"]![0]!["content"]![0]!["text"]!.GetValue<string>(), two["messages"]![0]!["content"]![0]!["text"]!.GetValue<string>());
+        var more = two["messages"]![0]!["content"]![1]!["text"]!.GetValue<string>();
+        Assert.Contains("Export.cs:3 | Seen at once", more, StringComparison.Ordinal);
+        Assert.Equal(1, more.Split("</reported>").Length - 1);
+    }
+
+    [Theory]
+    [InlineData("confirmed", "", "warning", "kept", "warning")] // the check's severity, not the find pass's
+    [InlineData("confirmed", "", "", "kept", "info")] // none given: the find pass's
+    [InlineData("intended", "an empty export is left to the caller, by agreement", "info", "intended", null)]
+    [InlineData("intended", "An empty export is left to the caller, by agreement", "warning", "kept", "info")] // found in a comment over two lines
+    [InlineData("intended", "The last page may be short; that is wanted.", "warning", "kept", "info")] // found in the description
+    [InlineData("intended", "an empty export is left to the caller, by agreement", "critical", "kept", "critical")]
+    [InlineData("intended", "Nobody ever wrote this sentence anywhere.", "info", "kept", "info")]
+    [InlineData("intended", "the caller", "warning", "kept", "warning")] // too short to prove anything
+    [InlineData("intended", "", "warning", "kept", "warning")]
+    [InlineData("notConfirmed", "", "critical", "dropped", null)]
+    public async Task D10_a_quote_takes_a_finding_down_one_level_and_never_hides_a_warning(string decision, string quote, string severity, string outcome, string? answered)
+    {
+        File.WriteAllText(Path.Combine(_root, "Notes.cs"), "/// An empty export is left to\n/// the caller, by agreement.\n");
+        var pullRequest = PullRequest with { Description = "The last page may be short;\nthat is wanted." };
+        var api = new FakeMessagesApi(r => IsCheck(r)
+            ? Answer(JsonSerializer.Serialize(new { decision, reason = "r", quote, severity, confidence = 0.9, verification = "v", suggestedFix = "" }))
+            : Answer("""{"summary": "s", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "info", "confidence": 0.5, "title": "t", "comment": "c"}]}"""));
+
+        var review = await Reviewer(api).ReviewAsync(pullRequest, ReviewPrompt.Find(pullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
+
+        Assert.Equal((outcome, decision), (Assert.Single(review.Outcomes).Outcome, review.Outcomes[0].Decision));
+        Assert.Equal(answered is null ? [] : [answered], review.Reply.Answer.GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("severity").GetString()!));
+    }
+
+    [Theory]
+    [InlineData("""{"reason": "no decision at all", "confidence": 0.9}""")]
+    [InlineData("""{"decision": "drop", "confidence": 0.9}""")]
+    public async Task A_check_without_a_known_decision_fails_the_review_and_drops_nothing_silently(string verdict)
+    {
+        var api = new FakeMessagesApi(_ => Answer(verdict));
+
+        var failure = await Assert.ThrowsAsync<ReviewerFailedException>(() => Reviewer(api).RecheckAsync(PullRequest, "s",
+            [new CandidateFinding("Export.cs", 3, 3, "warning", 0.9m, null, null, "t", "c", null)], new RepositoryTools(_root), CancellationToken.None));
+
+        Assert.Contains("known decision", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_recheck_runs_only_the_checks_on_the_given_candidates()
+    {
+        var api = new FakeMessagesApi(static _ => Answer("""{"decision": "confirmed", "severity": "warning", "confidence": 0.9}"""));
+
+        var review = await Reviewer(api).RecheckAsync(PullRequest, "as before", [new CandidateFinding("Export.cs", 3, 3, "info", 0.4m, null, null, "t", "c", null)], new RepositoryTools(_root),
+            CancellationToken.None);
+
+        Assert.True(IsCheck(Assert.Single(api.Requests)));
+        Assert.Equal(("as before", 1), (review.Reply.Answer.GetProperty("summary").GetString(), review.Reply.Answer.GetProperty("findings").GetArrayLength()));
+    }
+
+    [Fact]
+    public async Task Critical_candidates_are_checked_first_and_then_the_most_confident_up_to_the_limit()
     {
         var findings = string.Join(",", Enumerable.Range(1, 5).Select(static i =>
-            $$"""{"file": "Export.cs", "startLine": {{i}}, "severity": "{{(i == 5 ? "critical" : "info")}}", "confidence": 0.{{i + 4}}, "title": "f{{i}}", "comment": "c"}"""));
-        var api = new FakeMessagesApi(r => IsCheck(r) ? Answer("""{"decision": "keep", "confidence": 0.9}""") : Answer($$"""{"summary": "s", "findings": [{{findings}}]}"""));
+            $$"""{"file": "Export.cs", "startLine": {{i}}, "severity": "{{(i == 5 ? "critical" : i == 1 ? "warning" : "info")}}", "confidence": 0.{{(i == 5 ? 1 : i + 4)}}, "title": "f{{i}}", "comment": "c"}"""));
+        var api = new FakeMessagesApi(r => IsCheck(r) ? Answer("""{"decision": "confirmed", "confidence": 0.9}""") : Answer($$"""{"summary": "s", "findings": [{{findings}}]}"""));
 
-        var review = await Reviewer(api, new ClaudeReviewerOptions(MaxChecks: 2)).ReviewAsync(PullRequest,
+        var review = await Reviewer(api, new ClaudeReviewerOptions(SecondLook: false, MaxChecks: 2)).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
 
         Assert.Equal(["f5", "f4"], review.Reply.Answer.GetProperty("findings").EnumerateArray().Select(static f => f.GetProperty("title").GetString()));
-        Assert.Equal((5, 2), (review.Candidates, review.LeftOut));
+        Assert.Equal((5, 3), (review.Candidates, review.LeftOut));
     }
 
     [Fact]
@@ -103,7 +179,7 @@ public sealed class ClaudeReviewerTests : IDisposable
             ? Answer("""{"summary": "s", "findings": []}""")
             : ToolUse("list_files", new { }));
 
-        var review = await Reviewer(api, new ClaudeReviewerOptions(MaxFindTurns: 3)).ReviewAsync(PullRequest,
+        var review = await Reviewer(api, new ClaudeReviewerOptions(SecondLook: false, MaxFindTurns: 3)).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
 
         Assert.Equal(3, api.Requests.Count);
@@ -118,7 +194,7 @@ public sealed class ClaudeReviewerTests : IDisposable
             ? Answer("""{"summary": "s", "findings": []}""")
             : Message([ToolBlock("toolu_1"), ToolBlock("toolu_2")], "tool_use"));
 
-        await Reviewer(api, new ClaudeReviewerOptions(MaxToolCharacters: 10)).ReviewAsync(PullRequest,
+        await Reviewer(api, new ClaudeReviewerOptions(SecondLook: false, MaxToolCharacters: 10)).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);
 
         // The first call passes the limit; the second of the same turn is refused, and every call still has its result.
@@ -200,7 +276,7 @@ public sealed class ClaudeReviewerTests : IDisposable
     {
         var api = new FakeMessagesApi(r => !IsCheck(r)
             ? Answer("""{"summary": "s", "findings": [{"file": "Export.cs", "title": "one", "comment": "c", "confidence": 0.9}, {"file": "Export.cs", "title": "two", "comment": "c", "confidence": 0.9}]}""")
-            : Title(r).Contains("two", StringComparison.Ordinal) ? Message([new { type = "text", text = "I am not sure." }], stop) : Answer("""{"decision": "keep", "confidence": 0.9}"""));
+            : Title(r).Contains("two", StringComparison.Ordinal) ? Message([new { type = "text", text = "I am not sure." }], stop) : Answer("""{"decision": "confirmed", "confidence": 0.9}"""));
 
         var e = await Assert.ThrowsAsync<ReviewerFailedException>(() => Reviewer(api).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None));
@@ -216,8 +292,8 @@ public sealed class ClaudeReviewerTests : IDisposable
     [InlineData("", false)]
     public void The_answer_is_the_json_object_in_the_text(string text, bool found) => Assert.Equal(found, ClaudeReviewer.ParseObject(text) is not null);
 
-    private static ClaudeReviewer Reviewer(FakeMessagesApi api, ClaudeReviewerOptions? options = null) =>
-        new(new AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new HttpClient(api), MaxRetries = 0 }, options);
+    private static ClaudeReviewer Reviewer(FakeMessagesApi api, ClaudeReviewerOptions? options = null) => // one find session unless a test asks for two
+        new(new AnthropicClient { ApiKey = "test-key", BaseUrl = "http://messages.test", HttpClient = new HttpClient(api), MaxRetries = 0 }, options ?? new ClaudeReviewerOptions(SecondLook: false));
 
     private static bool IsCheck(JsonNode request) => request["system"]![0]!["text"]!.GetValue<string>().StartsWith("Another reviewer", StringComparison.Ordinal);
 

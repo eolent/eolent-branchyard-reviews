@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "A one-time step that nothing waits for and that fails is ignored in the stack state, so the environment shows as running.",
+  "about": "A one-time step that nothing waits for and that fails is ignored in the stack state, so the environment shows as running. Accepted: worker's filling of OneTimeServices is not tested.",
   "source": {
     "repository": "eolent/eolent-branchyard",
     "pullRequest": 32,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "src/Branchyard.Environments/Branchyard.Environments.Application/EnvironmentWorker.cs",
+      "startLine": 148,
+      "endLine": 148,
+      "severity": "info"
+    }
+  ]
 }

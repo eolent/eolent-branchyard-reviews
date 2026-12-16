@@ -111,7 +111,7 @@ public sealed class ReviewPromptTests
     [Fact]
     public void The_prompts_are_shipped_in_the_worker_and_have_a_version()
     {
-        Assert.Equal("reviews-prompt/1", ReviewPrompt.Version);
+        Assert.Equal("reviews-prompt/4", ReviewPrompt.Version);
         var names = typeof(ReviewPrompt).Assembly.GetManifestResourceNames();
         Assert.Contains("Branchyard.Reviews.Worker.Prompts.find.md", names);
         Assert.Contains("Branchyard.Reviews.Worker.Prompts.check.md", names);

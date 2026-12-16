@@ -35,7 +35,7 @@ public sealed record BuiltPrompt(string System, string User, IReadOnlyList<strin
 public static class ReviewPrompt
 {
     /// <summary>The version of the prompt texts, recorded on each run (plan decision D5). Raise it with every change of a prompt file.</summary>
-    public const string Version = "reviews-prompt/1";
+    public const string Version = "reviews-prompt/4";
 
     /// <summary>The longest a repository rules file (<c>AGENTS.md</c>, <c>CLAUDE.md</c>) may be in the prompt, in characters; a longer one is cut and the run notes it.</summary>
     public const int MaxRulesLength = 16_000;
@@ -44,6 +44,7 @@ public static class ReviewPrompt
     public const int MaxInstructionLength = 8_000;
 
     private static readonly Lazy<string> FindText = new(() => Resource("find.md"));
+    private static readonly Lazy<string> SecondLookText = new(() => Resource("second-look.md"));
     private static readonly Lazy<string> CheckText = new(() => Resource("check.md"));
 
     /// <summary>The prompt of the find pass.</summary>
@@ -97,6 +98,21 @@ public static class ReviewPrompt
         }
 
         return new BuiltPrompt(FindText.Value, user.ToString(), notes);
+    }
+
+    /// <summary>What the second find session gets after the same user message as the first: what to look for, and what the first one reported, so that nothing is reported twice.</summary>
+    public static string SecondLook(IReadOnlyList<CandidateFinding> reported)
+    {
+        ArgumentNullException.ThrowIfNull(reported);
+        var list = new StringBuilder();
+        foreach (var f in reported)
+        {
+            list.Append("- ").Append(OneLine(f.File)).Append(':').Append(Lines(f.StartLine, f.EndLine)).Append(" | ").Append(OneLine(f.Title)).Append('\n').Append("  ").Append(OneLine(f.Comment)).Append('\n');
+        }
+
+        var text = new StringBuilder();
+        Block(text, "reported", list.Length == 0 ? "nothing" : list.ToString());
+        return text.Append('\n').Append(SecondLookText.Value).ToString();
     }
 
     /// <summary>The prompt of the check pass for one candidate.</summary>

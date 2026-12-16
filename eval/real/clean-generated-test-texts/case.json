@@ -1,0 +1,26 @@
+{
+  "kind": "clean",
+  "about": "The final version of a merged change; its review found nothing. Accepted: short-field row texts can collide with the search letter for a self-reference.",
+  "source": {
+    "repository": "eolent/eolent-kotlin",
+    "pullRequest": 107,
+    "base": "fc05fa6134e11f882ba00a5e2fb7f606dc14bf47",
+    "head": "1a04585fbd536dadd06e6f1f241b8badf5ea9c29"
+  },
+  "pullRequest": {
+    "title": "eolent entity add: fit the generated test's texts to their fields",
+    "description": "`eolent entity add` with a short text field (for example `--field code:string:3`) generated an API test that posted texts longer than the field, so the new application's tests failed.\n\n- A naming field shorter than 9 characters (the longest test word) gets one distinct letter per row instead of a word, and the `q` search is that of the first row.\n- Other text fields get `a <name>`, else as much of the name as fits.\n- Longer fields are unchanged.\n\nChecked: `:cli:eolent-cli:build` with a new test for lengths 1, 3, 8 and 9, and a PostgreSQL application generated from the staging repository with naming fields of 1, 3, 4 and 8 characters, whose `./gradlew build` passed (31 tests). MySQL was not run locally.",
+    "sourceBranch": "claude/wizardly-brattain-484efc",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [],
+  "accepted": [
+    {
+      "file": "cli/EntityDefinition.kt",
+      "startLine": 458,
+      "endLine": 458,
+      "severity": "info"
+    }
+  ]
+}

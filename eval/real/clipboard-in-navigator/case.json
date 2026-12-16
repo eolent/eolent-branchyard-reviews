@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "\"clipboard\" in navigator is true in an insecure context where navigator.clipboard is undefined, so the button shows and throws.",
+  "about": "\"clipboard\" in navigator is true in an insecure context where navigator.clipboard is undefined, so the button shows and throws. Accepted: stylesheet guard misses Tailwind 4 directives and unquoted @import url().",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 123,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "tests/screen-styles.test.ts",
+      "startLine": 27,
+      "endLine": 45,
+      "severity": "info"
+    }
+  ]
 }

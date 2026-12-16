@@ -1,0 +1,19 @@
+{
+  "kind": "clean",
+  "about": "The final version of a merged change; its review found nothing.",
+  "source": {
+    "repository": "eolent/eolent-dotnet",
+    "pullRequest": 193,
+    "base": "f7902e2613da4bdfec2172a42c368cc6db54c1f0",
+    "head": "1354f3fdd7c519180181054b509914afc8701019"
+  },
+  "pullRequest": {
+    "title": "CLI: migrations restore a stale host; add_entity takes a reference field",
+    "description": "Implements `docs/plans/cli-agent-gaps.md` (#192): two gaps the Claude Code plugin's agent dry runs found.\n\n**1. `migrations add` / `migrations apply` restore first when needed.** They run `dotnet restore <host>` before `dotnet ef` when the host has no `obj/project.assets.json` (a fresh application from `eolent new`) or its `.csproj` is newer than that file (a module was wired in since). Otherwise `dotnet ef` fails with \"Unable to retrieve project metadata\". A host with current assets is left alone; a failed restore stops before `dotnet ef`. The restore goes through the same process runner, so the MCP server keeps `DOTNET_NUGET_SIGNATURE_VERIFICATION` out of it (#187).\n\n**2. `add_entity` (and `add_module`'s fields) take a `reference`.** `FieldInput.Reference` is written as `:ref=<Entity>`; the command line keeps all its checks (guid field, entity of the module, screens with `ui`). The approved tool list `tools.v1.json` is **extended** with the optional property on both tools; nothing renamed or removed.\n\nTests (`Eolent.Cli.Tests`, 169 pass locally):\n- `Migrations_restore_a_host_that_was_never_restored_and_stop_when_the_restore_fails`: fresh host → restore then ef (add and apply); current assets → ef only; project file newer than assets → restore; failing restore → no ef, command fails.\n- `A_reference_field_is_written_as_the_ref_option_of_the_command_line`, `Add_entity_passes_a_reference_field_to_the_command_line_which_checks_it` (the CLI's own `ref=` checks answer through the tool).\n- The existing migration and tool-list tests updated (fixtures marked as restored; approved list regenerated with `EOLENT_UPDATE_APPROVED=1`, diff = the new optional property only).\n\nCLI README updated. For `0.2.0-alpha.3`; the plugin then drops its `dotnet restore` step and the shell route for reference fields.",
+    "sourceBranch": "fix/cli-agent-gaps",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [],
+  "accepted": []
+}

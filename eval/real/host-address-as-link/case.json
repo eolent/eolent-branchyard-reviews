@@ -1,0 +1,51 @@
+{
+  "kind": "bug",
+  "about": "The address the code host sends becomes a link without a check of its scheme. Accepted: project filter silently truncated and its load failure is not shown; open detail panel is not reloaded after a refresh; refresh reports success when the project was skipped or left unpolled; screen needs Sources.Projects.Read but routes only check PullRequests.Read.",
+  "source": {
+    "repository": "eolent/eolent-branchyard",
+    "pullRequest": 13,
+    "base": "19573108382809ba084eacd96e1aac45e5e0431f",
+    "head": "9124e0ad0978b38d369c4d2ed08365b3be5b6bf9"
+  },
+  "pullRequest": {
+    "title": "Add the Pull requests screen",
+    "description": "The last piece of the \\`sources\\` scope: the Pull requests screen (journal Entry 6).\n\n**Stacked on #12.** The base is \\`build/sources-poll-job\\` so the diff shows only the screen; retarget to \\`main\\` once #12 is merged.\n\n- Read-only list of pull requests: number, title, project, branches, author, state and fork flag, host update time.\n- Filters: state (open by default; every state is a comma-separated \\`filter[state]\\`), project, and a text search sent as \\`q\\` (a blank search sends nothing).\n- Detail of one pull request (\\`/pull-requests/:id\\`) with a link to the host.\n- Refresh of the chosen project for people with \\`Sources.PullRequests.Refresh\\`; the 429 of the ten-second gap is shown as a problem.\n- English and Czech texts; 8 vitest tests; \\`npm run typecheck\\`, \\`npm test\\` and \\`npm run build\\` pass.\n\nHand-written because \\`eolent entity add --ui\\` generates create and edit forms for an entity at its own path, and pull requests are written only by the poll.",
+    "sourceBranch": "build/sources-screen",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 247,
+      "endLine": 249,
+      "severity": "warning"
+    }
+  ],
+  "accepted": [
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 30,
+      "endLine": 31,
+      "severity": "warning"
+    },
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 183,
+      "endLine": 195,
+      "severity": "warning"
+    },
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 187,
+      "endLine": 193,
+      "severity": "warning"
+    },
+    {
+      "file": "web/src/modules/sources/pullrequests.tsx",
+      "startLine": 30,
+      "endLine": 32,
+      "severity": "warning"
+    }
+  ]
+}

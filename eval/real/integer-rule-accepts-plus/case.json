@@ -1,6 +1,6 @@
 {
   "kind": "bug",
-  "about": "The whole number rule accepts a leading plus that the conversion before sending does not, so the value is sent as text.",
+  "about": "The whole number rule accepts a leading plus that the conversion before sending does not, so the value is sent as text. Accepted: focus does not return to the first refused field on a repeated submit.",
   "source": {
     "repository": "eolent/eolent-react",
     "pullRequest": 68,
@@ -22,5 +22,12 @@
       "severity": "warning"
     }
   ],
-  "accepted": []
+  "accepted": [
+    {
+      "file": "packages/shell/src/forms.tsx",
+      "startLine": 62,
+      "endLine": 70,
+      "severity": "info"
+    }
+  ]
 }

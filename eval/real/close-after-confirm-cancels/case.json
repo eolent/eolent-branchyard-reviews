@@ -1,0 +1,39 @@
+{
+  "kind": "bug",
+  "about": "The contract makes closing from code call onClose, so ConfirmDialog runs onCancel after a confirmed action. Accepted: README says an aliased implementation needs no screen change, which is not true yet; README says every part takes className and passes element props; several don't.",
+  "source": {
+    "repository": "eolent/eolent-react",
+    "pullRequest": 117,
+    "base": "a02bdb7fd2dc892f00a3e75783def519c728bd46",
+    "head": "051da6d4bcb9e9c29ad6f025d5928705bca55034"
+  },
+  "pullRequest": {
+    "title": "DS1a: @eolent/ui as a contract (README, styles.css, contract tests)",
+    "description": "Step DS1a of the plan `docs/plans/design-system-seam.md` (decisions 1, 3, 7 and 9). No visible change to any screen.\n\n## What it does\n\n- **The contract in the README** of `@eolent/ui`: every export with its props and behaviour (element, roles, labels, keyboard, focus, what each variant is for), a \"What every part does\" section (props and `className` pass through, visible focus, no strings of its own, no CSS-in-JS or `!important`), the stylesheet entry point and the token variables of decision 1 with what each is meant for. The `## API` bullet format that `tests/readme-coverage.test.ts` checks is kept.\n- **`@eolent/ui/styles.css`**: imports Tailwind, `./theme.css` and has `@source \"./\"`, all relative to the package (in the tarball it scans `dist`). `theme.css` stays exported. `apps/sample`, `apps/erp-sample`, `packages/web/template` and its golden copies `dotnet-own` and `dotnet-oidc` import `@eolent/ui/styles.css` instead of the three lines. Their `@source` lines for the screen packages stay until DS1i, because the screens still write their own classes.\n- **Contract tests** in `packages/ui/contract/ui-contract.tsx`: `describeUiContract({ name, ui, stylesheet })` takes an implementation (all exports) and a function that returns its compiled `styles.css`. It renders each part and checks roles, labels, keyboard and focus, and its stylesheet test fails when a token variable is missing in light (`:root`) or in dark (`.dark`). `src/contract.test.tsx` runs it against the default kit, with `styles.css` compiled by Tailwind itself (`contract/tailwind.ts`, which `theme.test.ts` now uses too). The behaviour tests of `ui.test.tsx` moved there; `ui.test.tsx` keeps only what is specific to the default kit's classes.\n- A changeset (`@eolent/ui` minor, `@eolent/web` patch for the template), the `attw` exclusion for the new stylesheet entry point, and AGENTS.md's UI kit section.\n\n## Proof that nothing moved\n\n- Both samples built with `vite build` before and after the change: the emitted CSS files are **byte-identical** (`cmp`).\n- The packed `dist/styles.css` compiled with Tailwind's node API and scanner: its `@source` resolves to `packages/ui/dist` and the kit's classes and token variables are generated.\n- Mutation check: removing `--radius` from light, or `--ring` from dark, makes the stylesheet test fail with the missing name.\n- `pnpm check`, `pnpm check:packages` and `pnpm check:consumer` pass locally.\n\n## Different from the plan\n\n- **G1's grid is not in this step.** eolent/eolent-react#112 merged only the G1 plan; no grid component exists yet, so by decision 9 G1a adds the grid's rendering parts to the README and the contract tests.\n- The contract tests live in the repository (`packages/ui/contract/`), not in the published tarball, so an implementation in another repository cannot import them from npm yet. How a company's package gets them (a published entry point or a copy) belongs with the guide of DS1j.",
+    "sourceBranch": "ds1a-ui-contract",
+    "targetBranch": "main"
+  },
+  "truncateDiffAfterLines": null,
+  "expected": [
+    {
+      "file": "packages/ui/contract/ui-contract.tsx",
+      "startLine": 442,
+      "endLine": 444,
+      "severity": "warning"
+    }
+  ],
+  "accepted": [
+    {
+      "file": "packages/ui/README.md",
+      "startLine": 19,
+      "endLine": 19,
+      "severity": "info"
+    },
+    {
+      "file": "packages/ui/README.md",
+      "startLine": 56,
+      "endLine": 57,
+      "severity": "info"
+    }
+  ]
+}

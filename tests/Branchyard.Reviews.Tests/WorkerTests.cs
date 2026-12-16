@@ -185,7 +185,7 @@ public sealed class WorkerTests(PostgreSqlFixture fixture)
         Assert.Equal(TurnOutcome.Completed, await setup.Worker(reviewer).RunOnceAsync(CancellationToken.None));
 
         var run = Assert.Single(await setup.Host.RunsAsync(pullRequest.Id));
-        Assert.Equal(("m-1", "reviews-prompt/1"), (run.Model, run.PromptVersion));
+        Assert.Equal(("m-1", "reviews-prompt/4"), (run.Model, run.PromptVersion));
     }
 
     [Fact]

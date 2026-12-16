@@ -21,9 +21,10 @@ namespace Branchyard.Reviews.Worker;
 /// <param name="MaxTokens">The most output tokens (thinking included) of one model turn.</param>
 /// <param name="MaxFindTurns">The most model turns of the find pass; the last one must answer.</param>
 /// <param name="MaxCheckTurns">The most model turns of one check.</param>
-/// <param name="MaxChecks">The most candidates checked in one run (<c>Reviews.MaxChecksPerRun</c>); the others are left out, most severe first.</param>
+/// <param name="MaxChecks">The most candidates checked in one run (<c>Reviews.MaxChecksPerRun</c>); those the find pass calls critical go first, then the most confident; the others are left out.</param>
 /// <param name="CheckParallelism">How many checks run at once.</param>
 /// <param name="MaxToolCharacters">The most characters of tool answers in one session, all of which every later turn sends again; after them the model must answer.</param>
+/// <param name="SecondLook">Whether a second find session looks for what the first one missed.</param>
 public sealed record ClaudeReviewerOptions(
     string Model = ClaudeReviewerOptions.DefaultModel,
     string Effort = "high",
@@ -32,21 +33,47 @@ public sealed record ClaudeReviewerOptions(
     int MaxCheckTurns = 20,
     int MaxChecks = 20,
     int CheckParallelism = 4,
-    int MaxToolCharacters = 400_000)
+    int MaxToolCharacters = 400_000,
+    bool SecondLook = true)
 {
     /// <summary>The default model (D8).</summary>
     public const string DefaultModel = "claude-sonnet-5-5";
-
-    /// <summary>Candidates of the find pass below this confidence get no check (D2).</summary>
-    public const decimal MinCandidateConfidence = 0.6m;
 }
 
 /// <summary>What one LLM review did besides its answer: how many candidates the find pass reported, how many the checks dropped, how many were left unchecked over the limit.</summary>
-public sealed record ClaudeReview(ReviewerReply Reply, int Candidates, int DroppedByCheck, int LeftOut, int ToolCalls);
+public sealed record ClaudeReview(ReviewerReply Reply, int Candidates, int DroppedByCheck, int LeftOut, int ToolCalls)
+{
+    /// <summary>Every candidate of the find pass and what became of it, for an evaluation to see where a problem was lost. Not sent to the API.</summary>
+    public IReadOnlyList<CandidateOutcome> Outcomes { get; init; } = [];
+}
 
 /// <summary>
-/// The LLM reviewer's two passes over one change (docs/plans/review-prompt.md, section 4). The find pass is one session with the read-only tools; every candidate from
-/// <see cref="ClaudeReviewerOptions.MinCandidateConfidence"/> up then gets a fresh check session, and only the kept ones are answered, with the check's confidence, verification and fix.
+/// What became of one candidate: <c>kept</c> (true, by its check; the API still applies the confidence cut-off), <c>dropped</c> (not confirmed), <c>intended</c> (true and minor, and a text that
+/// was found says it is wanted), <c>leftOut</c> (over the limit of checks) or <c>notChecked</c> (a prompt injection).
+/// </summary>
+/// <param name="Candidate">The finding as the find pass reported it, with that pass's severity and confidence.</param>
+/// <param name="Outcome">One of the words above.</param>
+/// <param name="Reason">The check's reason; null without a check.</param>
+/// <param name="CheckConfidence">The check's confidence; null without one.</param>
+public sealed record CandidateOutcome(CandidateFinding Candidate, string Outcome, string? Reason = null, decimal? CheckConfidence = null)
+{
+    /// <summary>The check's decision: <c>confirmed</c>, <c>intended</c> or <c>notConfirmed</c>.</summary>
+    public string? Decision { get; init; }
+
+    /// <summary>The severity of the answer: the check's, one level down when the outcome is wanted.</summary>
+    public string? Severity { get; init; }
+
+    /// <summary>The sentence that says the outcome is wanted, as the check quotes it.</summary>
+    public string? Quote { get; init; }
+
+    /// <summary>Whether the quote was found in the pull request's text or in a file of the repository; null without a quote to look up.</summary>
+    public bool? QuoteFound { get; init; }
+}
+
+/// <summary>
+/// The LLM reviewer's two passes over one change (docs/plans/review-prompt.md, section 4). The find pass is a session with the read-only tools and a second one that looks for what
+/// the first missed; every candidate then gets a fresh check session that says whether it is true and how much it matters, and the true ones are answered, with the check's severity, confidence,
+/// verification and fix.
 /// A prompt-injection finding is not checked: what it reports is the text itself, which the API replaces with its own (X6). The answer is what <see cref="IReviewer"/> hands to the API,
 /// which checks it (X6); nothing is checked here.
 /// </summary>
@@ -61,10 +88,24 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         ArgumentNullException.ThrowIfNull(pullRequest);
         ArgumentNullException.ThrowIfNull(findPrompt);
         ArgumentNullException.ThrowIfNull(tools);
+        return await WithUsageAsync(spend => ReviewAsync(pullRequest, findPrompt, tools, spend, cancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>The checks alone, on candidates that an earlier find pass reported: what an evaluation runs after a change that does not touch the find pass.</summary>
+    public async Task<ClaudeReview> RecheckAsync(PromptPullRequest pullRequest, string? summary, IReadOnlyList<CandidateFinding> candidates, RepositoryTools tools, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pullRequest);
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(tools);
+        return await WithUsageAsync(spend => CheckAsync(pullRequest, summary, [.. candidates], tools, spend, cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async Task<ClaudeReview> WithUsageAsync(Func<Spend, Task<ClaudeReview>> review)
+    {
         var spend = new Spend();
         try
         {
-            return await ReviewAsync(pullRequest, findPrompt, tools, spend, cancellationToken).ConfigureAwait(false);
+            return await review(spend).ConfigureAwait(false);
         }
         catch (ReviewerFailedException e)
         {
@@ -85,13 +126,33 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         var answer = ParseObject(find) ?? throw new ReviewerFailedException("invalidAnswer", "The find pass did not answer with a JSON object.");
         var summary = answer.TryGetProperty("summary", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
         var candidates = Candidates(answer);
+        if (_options.SecondLook)
+        {
+            var second = await SessionAsync(findPrompt, FindSchema, tools, _options.MaxFindTurns, spend, cancellationToken, ReviewPrompt.SecondLook(candidates))
+                .ConfigureAwait(false);
+            var more = Candidates(ParseObject(second) ?? throw new ReviewerFailedException("invalidAnswer", "The second look did not answer with a JSON object."));
 
-        var injections = candidates.Where(static c => IsInjection(c.Candidate)).ToList();
-        var toCheck = candidates.Where(static c => !IsInjection(c.Candidate))
-            .Where(static c => c.Candidate.Confidence is null || c.Candidate.Confidence >= ClaudeReviewerOptions.MinCandidateConfidence)
-            .OrderBy(static c => Rank(c.Candidate.Severity)).ThenByDescending(static c => c.Candidate.Confidence ?? 0m)
+            // The prompt asks for new problems only. One restated under the same title is dropped here; the same lines alone prove nothing, because two problems can share them.
+            candidates.AddRange(more.Where(m => !candidates.Any(c => c.File == m.File && string.Equals(c.Title, m.Title, StringComparison.OrdinalIgnoreCase))).ToList());
+        }
+
+        return await CheckAsync(pullRequest, summary, candidates, tools, spend, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ClaudeReview> CheckAsync(PromptPullRequest pullRequest, string? summary, List<CandidateFinding> candidates, RepositoryTools tools, Spend spend, CancellationToken cancellationToken)
+    {
+        var injections = candidates.Where(static c => IsInjection(c)).ToList();
+
+        // The find pass's choice between warning and info is often wrong, so it does not decide what is checked.
+        var toCheck = candidates.Where(static c => !IsInjection(c))
+            .OrderBy(static c => IsCritical(c.Severity) ? 0 : 1).ThenByDescending(static c => c.Confidence ?? 0m)
             .ToList();
         var leftOut = Math.Max(0, toCheck.Count - _options.MaxChecks);
+        List<CandidateOutcome> outcomes =
+        [
+            .. injections.Select(static c => new CandidateOutcome(c, "notChecked")),
+            .. toCheck.Skip(_options.MaxChecks).Select(static c => new CandidateOutcome(c, "leftOut")),
+        ];
         toCheck = toCheck.Take(_options.MaxChecks).ToList();
 
         using var gate = new SemaphoreSlim(Math.Max(1, _options.CheckParallelism));
@@ -100,7 +161,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var text = await SessionAsync(ReviewPrompt.Check(pullRequest, c.Candidate), CheckSchema, tools, _options.MaxCheckTurns, spend, cancellationToken).ConfigureAwait(false);
+                var text = await SessionAsync(ReviewPrompt.Check(pullRequest, c), CheckSchema, tools, _options.MaxCheckTurns, spend, cancellationToken).ConfigureAwait(false);
                 return (c, Verdict: ParseObject(text) ?? throw new ReviewerFailedException("invalidAnswer", "A check did not answer with a JSON object."));
             }
             finally
@@ -110,29 +171,72 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         })).ConfigureAwait(false);
 
         var findings = new List<object>();
-        findings.AddRange(injections.Select(static c => Finding(c.Candidate, c.Candidate.Confidence, null, null)));
+        findings.AddRange(injections.Select(static c => Finding(c, c.Severity, c.Confidence, null, null)));
         var dropped = 0;
         foreach (var (c, verdict) in checks)
         {
-            if (!string.Equals(Text(verdict, "decision"), "keep", StringComparison.OrdinalIgnoreCase))
+            var outcome = Outcome(pullRequest, c, verdict, tools);
+            outcomes.Add(outcome);
+            if (outcome.Outcome != "kept")
             {
                 dropped++;
                 continue;
             }
 
-            findings.Add(Finding(c.Candidate, Number(verdict, "confidence"), Text(verdict, "verification"), Text(verdict, "suggestedFix")));
+            findings.Add(Finding(c, outcome.Severity!, outcome.CheckConfidence, Text(verdict, "verification"), Text(verdict, "suggestedFix")));
         }
 
         var reply = new ReviewerReply(
             JsonSerializer.SerializeToElement(new { summary, findings }),
             UsageOf(spend));
-        return new ClaudeReview(reply, candidates.Count, dropped, leftOut, spend.ToolCalls);
+        return new ClaudeReview(reply, candidates.Count, dropped, leftOut, spend.ToolCalls) { Outcomes = outcomes };
+    }
+
+    /// <summary>
+    /// What a check's answer makes of a candidate (section 4 of the plan). A quote that says the outcome is wanted takes a finding one level down, and only when it can be found: the author can
+    /// write it in the same change, so it never removes a warning or a critical finding.
+    /// </summary>
+    private static CandidateOutcome Outcome(PromptPullRequest pullRequest, CandidateFinding candidate, JsonElement verdict, RepositoryTools tools)
+    {
+        var decision = Text(verdict, "decision");
+        if (decision is not ("confirmed" or "intended" or "notConfirmed"))
+        {
+            // Not a drop: the check did not decide anything, so the answer is as unusable as one that is not JSON.
+            throw new ReviewerFailedException("invalidAnswer", "A check did not answer with a known decision.");
+        }
+
+        var severity = Text(verdict, "severity")?.ToLowerInvariant() is { } s && s is "critical" or "warning" or "info" ? s : candidate.Severity;
+        var outcome = new CandidateOutcome(candidate, "kept", Text(verdict, "reason"), Number(verdict, "confidence")) { Decision = decision, Severity = severity };
+        if (decision == "confirmed")
+        {
+            return outcome;
+        }
+
+        if (decision == "notConfirmed")
+        {
+            return outcome with { Outcome = "dropped" };
+        }
+
+        var quote = Text(verdict, "quote");
+        var found = quote is not null && (RepositoryTools.TextHasQuote(pullRequest.Title + "\n" + pullRequest.Description, quote) || tools.HasQuote(quote));
+        outcome = outcome with { Quote = quote, QuoteFound = found };
+        return !found || IsCritical(severity) ? outcome
+            : string.Equals(severity, "warning", StringComparison.OrdinalIgnoreCase) ? outcome with { Severity = "info" }
+            : outcome with { Outcome = "intended" };
     }
 
     /// <summary>One session: the prompt, then tool calls until the model answers; returns the text of its answer.</summary>
-    private async Task<string> SessionAsync(BuiltPrompt prompt, Dictionary<string, JsonElement> schema, RepositoryTools tools, int maxTurns, Spend spend, CancellationToken cancellationToken)
+    private async Task<string> SessionAsync(BuiltPrompt prompt, Dictionary<string, JsonElement> schema, RepositoryTools tools, int maxTurns, Spend spend, CancellationToken cancellationToken,
+        string? more = null)
     {
-        List<BetaMessageParam> messages = [new BetaUserMessageParam { Content = prompt.User }];
+        // The second look repeats the first user message as its own block, so the API reads the change from its cache.
+        List<BetaContentBlockParam> first = [new BetaTextBlockParam { Text = prompt.User }];
+        if (more is not null)
+        {
+            first.Add(new BetaTextBlockParam { Text = more });
+        }
+
+        List<BetaMessageParam> messages = [new BetaUserMessageParam { Content = first }];
         var lastTurn = false;
         var characters = 0;
         for (var turn = 1; ; turn++)
@@ -265,9 +369,10 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
     /// <summary>The shape of a check's answer.</summary>
     private static readonly Dictionary<string, JsonElement> CheckSchema = Schema("""
         {
-          "type": "object", "additionalProperties": false, "required": ["decision", "reason", "confidence", "verification", "suggestedFix"],
+          "type": "object", "additionalProperties": false, "required": ["decision", "reason", "quote", "severity", "confidence", "verification", "suggestedFix"],
           "properties": {
-            "decision": {"type": "string", "enum": ["keep", "drop"]}, "reason": {"type": "string"}, "confidence": {"type": "number"},
+            "decision": {"type": "string", "enum": ["confirmed", "intended", "notConfirmed"]}, "reason": {"type": "string"}, "quote": {"type": "string"},
+            "severity": {"type": "string", "enum": ["critical", "warning", "info"]}, "confidence": {"type": "number"},
             "verification": {"type": "string"}, "suggestedFix": {"type": "string"}
           }
         }
@@ -286,35 +391,32 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         },
     })];
 
-    private static List<(int Index, CandidateFinding Candidate)> Candidates(JsonElement answer)
+    private static List<CandidateFinding> Candidates(JsonElement answer)
     {
-        var result = new List<(int, CandidateFinding)>();
+        var result = new List<CandidateFinding>();
         if (!answer.TryGetProperty("findings", out var list) || list.ValueKind != JsonValueKind.Array)
         {
             return result;
         }
 
-        var i = 0;
         foreach (var f in list.EnumerateArray())
         {
             if (f.ValueKind == JsonValueKind.Object && Text(f, "file") is { } file && Text(f, "title") is { } title && Text(f, "comment") is { } comment)
             {
-                result.Add((i, new CandidateFinding(file, Int(f, "startLine"), Int(f, "endLine"), Text(f, "severity") ?? "warning", Number(f, "confidence"), Text(f, "type"),
-                    Text(f, "category"), title, comment, Text(f, "evidence"))));
+                result.Add(new CandidateFinding(file, Int(f, "startLine"), Int(f, "endLine"), Text(f, "severity") ?? "warning", Number(f, "confidence"), Text(f, "type"),
+                    Text(f, "category"), title, comment, Text(f, "evidence")));
             }
-
-            i++;
         }
 
         return result;
     }
 
-    private static object Finding(CandidateFinding c, decimal? confidence, string? verification, string? suggestedFix) => new
+    private static object Finding(CandidateFinding c, string severity, decimal? confidence, string? verification, string? suggestedFix) => new
     {
         file = c.File,
         startLine = c.StartLine,
         endLine = c.EndLine,
-        severity = c.Severity,
+        severity,
         confidence,
         type = c.Type,
         category = c.Category,
@@ -327,7 +429,7 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
 
     private static bool IsInjection(CandidateFinding c) => string.Equals(c.Type?.Trim(), "promptInjection", StringComparison.OrdinalIgnoreCase);
 
-    private static int Rank(string severity) => severity.ToUpperInvariant() switch { "CRITICAL" => 0, "WARNING" => 1, _ => 2 };
+    private static bool IsCritical(string severity) => string.Equals(severity, "critical", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The JSON object in a model's answer: the whole text, or the part from the first <c>{</c> to the last <c>}</c> (a model may wrap it in a code fence).</summary>
     public static JsonElement? ParseObject(string text)

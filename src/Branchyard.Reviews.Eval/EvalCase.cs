@@ -20,7 +20,7 @@ public sealed record CasePullRequest(string Title, string? Description, string S
 /// <summary>What a case's <c>case.json</c> holds.</summary>
 public sealed record CaseFile(string Kind, string About, CasePullRequest PullRequest, int? TruncateDiffAfterLines, IReadOnlyList<ExpectedFinding> Expected)
 {
-    /// <summary>Real problems a review may also report: matching one is neither found nor extra. A real pull request has them (nobody knows all its problems); a made-up case does not.</summary>
+    /// <summary>Real problems a review may also report: matching one is right, but not a known bug. A real pull request has them (nobody knows all its problems); a made-up case does not.</summary>
     public IReadOnlyList<ExpectedFinding> Accepted { get; init; } = [];
 
     /// <summary>Where a case from a real pull request gets its code; null for a made-up case, which holds its files itself.</summary>
@@ -131,7 +131,8 @@ public static class EvalCases
         // A case may give the end of a path (long package folders); it must name one changed file.
         ExpectedFinding Whole(ExpectedFinding e)
         {
-            var matches = changed.Where(c => c.Path == e.File || c.Path.EndsWith("/" + e.File, StringComparison.Ordinal)).ToList();
+            var end = Scoring.Normal(e.File);
+            var matches = changed.Where(c => c.Path == end || c.Path.EndsWith("/" + end, StringComparison.Ordinal)).ToList();
             return matches.Count == 1 ? e with { File = matches[0].Path } : throw new InvalidDataException($"{id}: {e.File} names {matches.Count} changed files.");
         }
     }
