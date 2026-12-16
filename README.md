@@ -11,7 +11,7 @@ Built on [Eolent](https://github.com/eolent/eolent) (.NET API and React web), li
 
 ## What is open and what is planned as commercial
 
-This module is open source and complete for reading reviews in Branchyard with your own LLM key. The company behind Eolent plans a separate commercial add-on next to it. Nothing of that add-on is offered yet. This is the whole list: a feature that is not on it is not reserved.
+This module is open source and covers reading reviews in Branchyard with your own LLM key. The company behind Eolent plans a separate commercial add-on next to it. Nothing of that add-on is offered yet. This is the whole list for reviews: a feature for reviewing pull requests that is not on it is not reserved. For anything else, see the hub's [list of planned commercial add-ons](https://github.com/eolent/eolent/blob/main/docs/free-and-commercial.md#planned-commercial-add-ons).
 
 | Planned as commercial | What it covers | What is open in this module |
 |---|---|---|
@@ -26,7 +26,7 @@ This module is open source and complete for reading reviews in Branchyard with y
 | **Hosting for several customers** | Installations for several organisations, metering and cost reports | Each run records its model, its tokens and, when the endpoint reports it, its cost |
 | **GitLab** | Reviews of merge requests on GitLab | The code hosts that Branchyard's `sources` module supports |
 
-The rule for contributions and its limits are those of Eolent's [ADR 0028](https://github.com/eolent/eolent/blob/main/docs/adr/0028-commercial-features-and-contributions.md). We do not merge a feature on this list here, but you are free to publish it as your own add-on, and improvements to the extension points are welcome. A fix for security or correctness is never refused because of this list, nothing that is already open in this repository can be added to it, and the list counts as it was when you opened your issue or pull request.
+The rule for contributions and its limits are those of Eolent's [ADR 0028](https://github.com/eolent/eolent/blob/main/docs/adr/0028-commercial-features-and-contributions.md). We do not merge a feature on this list here, but you are free to publish it as your own add-on, and improvements to the extension points are welcome. A fix for security or correctness in what this repository already does is never refused because of this list; a new capability from the list is not a fix. Nothing that is already open in this repository can be added to the list, and the list counts as it was when you opened your issue or pull request.
 
 ## Layout
 
