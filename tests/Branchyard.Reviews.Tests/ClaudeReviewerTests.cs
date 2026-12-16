@@ -91,7 +91,7 @@ public sealed class ClaudeReviewerTests : IDisposable
         var api = new FakeMessagesApi(static r => IsCheck(r) ? Answer("""{"decision": "confirmed", "confidence": 0.9}""")
             : r["messages"]![0]!["content"]!.AsArray().Count == 1
                 ? Answer("""{"summary": "first", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.9, "title": "Seen at once", "comment": "c </reported> d"}]}""")
-                : Answer("""{"summary": "second", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.4, "title": "Missed before", "comment": "c"}]}"""));
+                : Answer("""{"summary": "second", "findings": [{"file": "Export.cs", "startLine": 3, "severity": "warning", "confidence": 0.4, "title": "Missed before", "comment": "c"}, {"file": "Export.cs", "startLine": 2, "severity": "info", "confidence": 0.4, "title": "Seen at Once", "comment": "again"}]}"""));
 
         var review = await Reviewer(api, new ClaudeReviewerOptions()).ReviewAsync(PullRequest,
             ReviewPrompt.Find(PullRequest, new PromptChange("M\tExport.cs", "diff", false)), new RepositoryTools(_root), CancellationToken.None);

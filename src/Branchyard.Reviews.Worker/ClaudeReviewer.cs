@@ -130,7 +130,10 @@ public sealed class ClaudeReviewer(AnthropicClient client, ClaudeReviewerOptions
         {
             var second = await SessionAsync(findPrompt, FindSchema, tools, _options.MaxFindTurns, spend, cancellationToken, ReviewPrompt.SecondLook(candidates))
                 .ConfigureAwait(false);
-            candidates.AddRange(Candidates(ParseObject(second) ?? throw new ReviewerFailedException("invalidAnswer", "The second look did not answer with a JSON object.")));
+            var more = Candidates(ParseObject(second) ?? throw new ReviewerFailedException("invalidAnswer", "The second look did not answer with a JSON object."));
+
+            // The prompt asks for new problems only. One restated under the same title is dropped here; the same lines alone prove nothing, because two problems can share them.
+            candidates.AddRange(more.Where(m => !candidates.Any(c => c.File == m.File && string.Equals(c.Title, m.Title, StringComparison.OrdinalIgnoreCase))).ToList());
         }
 
         return await CheckAsync(pullRequest, summary, candidates, tools, spend, cancellationToken).ConfigureAwait(false);
