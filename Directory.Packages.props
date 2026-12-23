@@ -5,7 +5,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <!-- The Eolent version Branchyard builds against: the module runs in Branchyard's host, so the two move together. -->
-    <EolentVersion>0.2.0-alpha.13</EolentVersion>
+    <EolentVersion>0.2.0-alpha.14</EolentVersion>
   </PropertyGroup>
 
   <ItemGroup>
