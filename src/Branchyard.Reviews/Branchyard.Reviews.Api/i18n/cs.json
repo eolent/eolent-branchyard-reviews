@@ -1,0 +1,18 @@
+{
+  "Reviews.Targets.ProjectNotFound.Title": "Projekt nenalezen",
+  "Reviews.Targets.ProjectNotFound.Detail": "Modul zdrojů tento projekt nezná.",
+  "Reviews.Targets.AlreadyATarget.Title": "Už je cílem revizí",
+  "Reviews.Targets.AlreadyATarget.Detail": "Tento projekt už je cílem revizí.",
+  "Reviews.Runs.NotInProgress.Title": "Běh neprobíhá",
+  "Reviews.Runs.NotInProgress.Detail": "Běh nečeká, není ve frontě ani neběží, nebo se už zastavuje.",
+  "Reviews.Runs.TargetDisabled.Title": "Revize jsou pro tento projekt vypnuté",
+  "Reviews.Runs.TargetDisabled.Detail": "Projekt není povoleným cílem revizí, nebo je deaktivovaný.",
+  "Reviews.Runs.PullRequestClosed.Title": "Pull request není otevřený",
+  "Reviews.Runs.PullRequestClosed.Detail": "Pull request není otevřený.",
+  "Reviews.Runs.RunInProgress.Title": "Revize probíhá",
+  "Reviews.Runs.RunInProgress.Detail": "Revize této hlavičky čeká, je ve frontě nebo běží.",
+  "Reviews.Runs.RefusedByRule.Title": "Revizi odmítlo pravidlo",
+  "Reviews.Runs.RefusedByRule.Detail": "Pravidlo spuštění jiného doplňku revizi odmítlo ({rule}).",
+  "Reviews.Worker.UnknownFailure.Title": "Neznámý kód selhání",
+  "Reviews.Worker.UnknownFailure.Detail": "Pracovník nahlásil kód selhání, který nahlásit nesmí ({reasonCode})."
+}
